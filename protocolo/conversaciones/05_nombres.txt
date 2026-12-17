@@ -1,0 +1,49 @@
+# Los nombres de NUEVA PARTIDA. La placa tiene Magic, sin nombres ni recientes.
+@ juego pruebas/juegos/es/magic.json
+
+→ {"jsonrpc":"2.0","id":1,"method":"names.get"}
+← {"jsonrpc":"2.0","id":1,"result":{"names":["","","",""],"recent":[],"colors":[0,1,2,3]}}
+
+# Poner un nombre también lo apunta en los recientes, el primero.
+→ {"jsonrpc":"2.0","id":2,"method":"names.set","params":{"p":0,"name":"ANA"}}
+← {"jsonrpc":"2.0","id":2,"result":{}}
+→ {"jsonrpc":"2.0","id":3,"method":"names.set","params":{"p":2,"name":"LUIS"}}
+← {"jsonrpc":"2.0","id":3,"result":{}}
+→ {"jsonrpc":"2.0","id":4,"method":"names.get"}
+← {"jsonrpc":"2.0","id":4,"result":{"names":["ANA","","LUIS",""],"recent":["LUIS","ANA"],"colors":[0,1,2,3]}}
+
+# Nombres que no valen: minúsculas, demasiado largo, espacio en la punta, el de otro jugador.
+→ {"jsonrpc":"2.0","id":5,"method":"names.set","params":{"p":1,"name":"ana"}}
+← {"jsonrpc":"2.0","id":5,"error":{"code":-32602,"message":"Invalid params","data":{"field":"name"}}}
+→ {"jsonrpc":"2.0","id":6,"method":"names.set","params":{"p":1,"name":"MARIANA1"}}
+← {"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Invalid params","data":{"field":"name"}}}
+→ {"jsonrpc":"2.0","id":7,"method":"names.set","params":{"p":1,"name":" ANA"}}
+← {"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":{"field":"name"}}}
+→ {"jsonrpc":"2.0","id":8,"method":"names.set","params":{"p":1,"name":"ANA"}}
+← {"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Invalid params","data":{"field":"name"}}}
+→ {"jsonrpc":"2.0","id":9,"method":"names.set","params":{"p":4,"name":"EVA"}}
+← {"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Invalid params","data":{"field":"p"}}}
+
+# Quitarlo: vuelve a ser J1. Los recientes no cambian.
+→ {"jsonrpc":"2.0","id":10,"method":"names.set","params":{"p":0,"name":""}}
+← {"jsonrpc":"2.0","id":10,"result":{}}
+→ {"jsonrpc":"2.0","id":11,"method":"names.get"}
+← {"jsonrpc":"2.0","id":11,"result":{"names":["","","LUIS",""],"recent":["LUIS","ANA"],"colors":[0,1,2,3]}}
+
+# Los colores de NUEVA PARTIDA (índices de la paleta de jugadores). De serie, 0 a 3.
+→ {"jsonrpc":"2.0","id":12,"method":"colors.set","params":{"p":0,"color":5}}
+← {"jsonrpc":"2.0","id":12,"result":{}}
+→ {"jsonrpc":"2.0","id":13,"method":"names.get"}
+← {"jsonrpc":"2.0","id":13,"result":{"names":["","","LUIS",""],"recent":["LUIS","ANA"],"colors":[5,1,2,3]}}
+
+# Elegir el color que lleva otro jugador los intercambia.
+→ {"jsonrpc":"2.0","id":14,"method":"colors.set","params":{"p":1,"color":5}}
+← {"jsonrpc":"2.0","id":14,"result":{}}
+→ {"jsonrpc":"2.0","id":15,"method":"names.get"}
+← {"jsonrpc":"2.0","id":15,"result":{"names":["","","LUIS",""],"recent":["LUIS","ANA"],"colors":[1,5,2,3]}}
+
+# Fuera de rango: el jugador o el color.
+→ {"jsonrpc":"2.0","id":16,"method":"colors.set","params":{"p":4,"color":0}}
+← {"jsonrpc":"2.0","id":16,"error":{"code":-32602,"message":"Invalid params","data":{"field":"p"}}}
+→ {"jsonrpc":"2.0","id":17,"method":"colors.set","params":{"p":0,"color":8}}
+← {"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Invalid params","data":{"field":"color"}}}

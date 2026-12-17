@@ -1,0 +1,48 @@
+{
+  "format": 8,
+  "game": "catan",
+  "version": 4,
+  "name": "CATAN",
+  "players": { "min": 3, "max": 4, "default": 4 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing",
+    "win": "any_counter_winning"
+  },
+  "counters": [
+    {
+      "id": "points",
+      "primary": true,
+      "name": "PUNTOS",
+      "name_one": "PUNTO",
+      "table_label": "PUNTOS",
+      "icon": "tower",
+      "tone": "commander",
+      "range": { "min": 0, "max": 20 },
+      "start": 2,
+      "wheel": { "step": 1 },
+      "winning": { "when": "at_or_above", "value": 10 },
+      "gauge": "fills"
+    }
+  ],
+  "markers": [
+    {
+      "id": "army",
+      "type": "holder",
+      "name": "EJERCITO",
+      "icon": "sword",
+      "tone": "gold",
+      "adds": { "counter": "points", "value": 2 },
+      "setting": { "type": "toggle", "default": true }
+    },
+    {
+      "id": "road",
+      "type": "holder",
+      "name": "RUTA LARGA",
+      "icon": "flag",
+      "tone": "sand",
+      "adds": { "counter": "points", "value": 2 },
+      "setting": { "type": "toggle", "default": true }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Placas y versiones del firmware. Perfil "placa": Waveshare ESP32-S3-Knob-Touch-LCD-1.8 (el de
+# siempre). Perfil "p4": Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 (--profile p4, en otra carpeta
+# de compilación). El código elige la placa solo, por el chip (hw/placa.h).
+# arduino-cli usa el perfil "placa" (default_profile): la primera vez instala el core
+# esp32 y LVGL en estas versiones exactas, en su carpeta interna. El IDE no lee este
+# fichero: allí las opciones se eligen en Herramientas (ver docs/development.md).
+profiles:
+  placa:
+    notes: Las versiones con las que se prueba el firmware.
+    fqbn: esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=custom
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - lvgl (9.6.0)
+  p4:
+    # Sin USB nativo (CDCOnBoot y USBMode de serie): el Serial es el UART0, que va al puente CH343
+    # del USB-C. La misma partitions.csv de 16 MB (se aprovecha la mitad de los 32 MB).
+    notes: El P4 (revisión v3), con el mismo core y LVGL.
+    fqbn: esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PSRAM=enabled,PartitionScheme=custom
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - lvgl (9.6.0)
+
+default_profile: placa

@@ -1,0 +1,37 @@
+# El historial: listar, leer por trozos y olvidar. La placa tiene Magic y una partida guardada
+# (protocolo/datos/partida_1.jsonl, la número 1, sin acabar) y otra de un formato anterior
+# (partida_2_formato3.jsonl, la número 2: no se borra, sale en la lista con su "format" y solo se
+# pueden creer n, uid, game, hash, size, crc y format), sin partida en curso.
+# Si cambia partida_1.jsonl (ESCRIBIR_EJEMPLO=1 de prueba_historial), esta se rehace.
+@ juego pruebas/juegos/es/magic.json
+@ historial protocolo/datos/partida_1.jsonl
+@ historial protocolo/datos/partida_2_formato3.jsonl
+
+→ {"jsonrpc":"2.0","id":1,"method":"history.list"}
+← {"jsonrpc":"2.0","id":1,"result":{"max":20,"active":null,"games":[{"n":1,"uid":"1a2b3c4d","game":"magic","hash":"53768105","size":1108,"crc":"f6401b63","format":4,"status":"unfinished","dur":130,"turns":2,"ago":null},{"n":2,"uid":"0badcafe","game":"magic","hash":"11223344","size":178,"crc":"260cb2a1","format":3,"status":"unfinished","dur":0,"turns":0,"ago":null}]}}
+
+# Leer el fichero (1108 bytes) de 256 en 256 hasta el final.
+→ {"jsonrpc":"2.0","id":2,"method":"history.read","params":{"n":1,"offset":0}}
+← {"jsonrpc":"2.0","id":2,"result":{"size":1108,"data":"{\"orbe\":\"history\",\"format\":4,\"n\":1,\"uid\":\"1a2b3c4d\",\"game\":\"magic\",\"version\":7,\"hash\":\"53768105\",\"name\":\"MAGIC\",\"players\":4,\"view\":0,\"turns\":true,\"counters\":[\"life\",\"poison\",\"tax\",\"commander\"],\"enabled\":[true,true,false,true],\"per_opponent\":[false,false,fa","end":false}}
+→ {"jsonrpc":"2.0","id":3,"method":"history.read","params":{"n":1,"offset":256}}
+← {"jsonrpc":"2.0","id":3,"result":{"size":1108,"data":"lse,true],\"initial\":[40,0,0,0],\"primary\":0,\"colors\":[0,1,2,3],\"names\":[\"ANA\",\"\",\"LUIS\",\"\"],\"markers\":[\"monarch\",\"initiative\",\"daynight\",\"blessing\"],\"marker_types\":[\"holder\",\"holder\",\"state\",\"flag\"],\"marker_enabled\":[true,false,true,false]}\n{\"e\":\"first\",\"p\"","end":false}}
+→ {"jsonrpc":"2.0","id":4,"method":"history.read","params":{"n":1,"offset":512}}
+← {"jsonrpc":"2.0","id":4,"result":{"size":1108,"data":":1,\"t\":0,\"n\":1}\n{\"e\":\"change\",\"p\":0,\"c\":0,\"o\":1,\"by\":\"turn\",\"d\":-5,\"v\":35,\"t\":30,\"n\":1}\n{\"e\":\"turn\",\"p\":2,\"dur\":60,\"t\":60,\"n\":2}\n{\"e\":\"change\",\"p\":0,\"c\":3,\"o\":2,\"d\":3,\"v\":3,\"t\":90,\"n\":2}\n{\"e\":\"effect\",\"p\":0,\"c\":0,\"o\":2,\"d\":-3,\"v\":32,\"t\":90,\"n\":2}\n{\"e\":\"cha","end":false}}
+→ {"jsonrpc":"2.0","id":5,"method":"history.read","params":{"n":1,"offset":768}}
+← {"jsonrpc":"2.0","id":5,"result":{"size":1108,"data":"nge\",\"p\":3,\"c\":0,\"o\":2,\"by\":\"turn\",\"d\":-40,\"v\":0,\"t\":100,\"n\":2}\n{\"e\":\"out\",\"p\":3,\"c\":0,\"o\":2,\"by\":\"turn\",\"t\":100,\"n\":2}\n{\"e\":\"marker\",\"m\":0,\"p\":2,\"t\":110,\"n\":2}\n{\"e\":\"marker\",\"m\":2,\"v\":0,\"t\":120,\"n\":2}\n{\"e\":\"close\",\"status\":\"unfinished\",\"result\":\"ongoing\",","end":false}}
+→ {"jsonrpc":"2.0","id":6,"method":"history.read","params":{"n":1,"offset":1024}}
+← {"jsonrpc":"2.0","id":6,"result":{"size":1108,"data":"\"out\":[3],\"first\":1,\"turns\":2,\"dur\":130,\"final\":[32,40,40,0],\"marks\":[2,null,0,[]]}\n","end":true}}
+→ {"jsonrpc":"2.0","id":7,"method":"history.read","params":{"n":1,"offset":1108}}
+← {"jsonrpc":"2.0","id":7,"result":{"size":1108,"data":"","end":true}}
+
+# Un offset más allá del final, y una partida que no está.
+→ {"jsonrpc":"2.0","id":8,"method":"history.read","params":{"n":1,"offset":1109}}
+← {"jsonrpc":"2.0","id":8,"error":{"code":-32010,"message":"Offset"}}
+→ {"jsonrpc":"2.0","id":9,"method":"history.read","params":{"n":9,"offset":0}}
+← {"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"NotFound"}}
+→ {"jsonrpc":"2.0","id":10,"method":"history.forget","params":{"n":1}}
+← {"jsonrpc":"2.0","id":10,"result":{}}
+→ {"jsonrpc":"2.0","id":11,"method":"history.forget","params":{"n":1}}
+← {"jsonrpc":"2.0","id":11,"error":{"code":-32005,"message":"NotFound"}}
+→ {"jsonrpc":"2.0","id":12,"method":"history.list"}
+← {"jsonrpc":"2.0","id":12,"result":{"max":20,"active":null,"games":[{"n":2,"uid":"0badcafe","game":"magic","hash":"11223344","size":178,"crc":"260cb2a1","format":3,"status":"unfinished","dur":0,"turns":0,"ago":null}]}}

@@ -1,0 +1,76 @@
+# Los errores al mandar un juego. La placa tiene Magic.
+@ juego pruebas/juegos/es/magic.json
+
+# Demasiado grande: ni empieza.
+→ {"jsonrpc":"2.0","id":1,"method":"games.send","params":{"size":8193,"crc":"00000000"}}
+← {"jsonrpc":"2.0","id":1,"error":{"code":-32008,"message":"TooBig","data":{"max":8192}}}
+
+# Un trozo sin games.send antes.
+→ {"jsonrpc":"2.0","id":2,"method":"games.chunk","params":{"offset":0,"data":"{"}}
+← {"jsonrpc":"2.0","id":2,"error":{"code":-32010,"message":"Offset","data":{"received":0}}}
+
+# Un trozo que se salta bytes: corta la recepción.
+→ {"jsonrpc":"2.0","id":3,"method":"games.send","params":{"size":501,"crc":"8bbd94f9"}}
+← {"jsonrpc":"2.0","id":3,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":4,"method":"games.chunk","params":{"offset":267,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":4,"error":{"code":-32010,"message":"Offset","data":{"received":0}}}
+→ {"jsonrpc":"2.0","id":5,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":5,"error":{"code":-32010,"message":"Offset","data":{"received":0}}}
+
+# Otra petición en medio también corta la recepción.
+→ {"jsonrpc":"2.0","id":6,"method":"games.send","params":{"size":501,"crc":"98ceefcd"}}
+← {"jsonrpc":"2.0","id":6,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":7,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":7,"result":{"received":267}}
+→ {"jsonrpc":"2.0","id":8,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":8,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+→ {"jsonrpc":"2.0","id":9,"method":"games.chunk","params":{"offset":256,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":9,"error":{"code":-32010,"message":"Offset","data":{"received":0}}}
+
+# El CRC anunciado no es el de lo que llega.
+→ {"jsonrpc":"2.0","id":10,"method":"games.send","params":{"size":501,"crc":"00000000"}}
+← {"jsonrpc":"2.0","id":10,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":11,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":11,"result":{"received":267}}
+→ {"jsonrpc":"2.0","id":12,"method":"games.chunk","params":{"offset":267,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":12,"error":{"code":-32002,"message":"Crc"}}
+
+# Un icono que la placa no tiene: falla una regla.
+→ {"jsonrpc":"2.0","id":13,"method":"games.send","params":{"size":503,"crc":"2d46d96f"}}
+← {"jsonrpc":"2.0","id":13,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":14,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":14,"result":{"received":267}}
+→ {"jsonrpc":"2.0","id":15,"method":"games.chunk","params":{"offset":267,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"cloud\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":15,"error":{"code":-32003,"message":"Invalid","data":{"rule":"UnknownIcon","counter":0,"preset":-1,"marker":-1}}}
+
+# Sin contador principal: falla una regla.
+→ {"jsonrpc":"2.0","id":16,"method":"games.send","params":{"size":502,"crc":"f26fa9eb"}}
+← {"jsonrpc":"2.0","id":16,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":17,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":false,\"name\":\"PREMIOS\",\"name_one\":\"PREM"}}
+← {"jsonrpc":"2.0","id":17,"result":{"received":267}}
+→ {"jsonrpc":"2.0","id":18,"method":"games.chunk","params":{"offset":267,"data":"IO\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":18,"error":{"code":-32003,"message":"Invalid","data":{"rule":"Primary","counter":-1,"preset":-1,"marker":-1}}}
+
+# Un valor que tendría que ser un entero: falla la forma.
+→ {"jsonrpc":"2.0","id":19,"method":"games.send","params":{"size":503,"crc":"513cd16d"}}
+← {"jsonrpc":"2.0","id":19,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":20,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":20,"result":{"received":267}}
+→ {"jsonrpc":"2.0","id":21,"method":"games.chunk","params":{"offset":267,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":\"6\",\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":21,"error":{"code":-32003,"message":"Invalid","data":{"shape":"counters[0].start","reason":"Integer"}}}
+
+# Sin "format": una definición de antes de la 0.76 (formato 7) no vale: falta la clave. Las
+# migraciones de los formatos anteriores las hace la web (docs/protocol.md, «Compatibility»).
+→ {"jsonrpc":"2.0","id":22,"method":"games.send","params":{"size":490,"crc":"98ceefcd"}}
+← {"jsonrpc":"2.0","id":22,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":23,"method":"games.chunk","params":{"offset":0,"data":"{\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"}}
+← {"jsonrpc":"2.0","id":23,"result":{"received":256}}
+→ {"jsonrpc":"2.0","id":24,"method":"games.chunk","params":{"offset":256,"data":"O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"}}
+← {"jsonrpc":"2.0","id":24,"error":{"code":-32003,"message":"Invalid","data":{"shape":"format","reason":"Missing"}}}
+
+# Un juego que pide un formato mayor que el de la placa: dice cuál pide y cuál lee (aunque traiga
+# claves que esta placa no conoce).
+→ {"jsonrpc":"2.0","id":25,"method":"games.send","params":{"size":77,"crc":"667175ee"}}
+← {"jsonrpc":"2.0","id":25,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":26,"method":"games.chunk","params":{"offset":0,"data":"{\"format\":10,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"novedad\":{\"a\":1}}"}}
+← {"jsonrpc":"2.0","id":26,"error":{"code":-32003,"message":"Invalid","data":{"rule":"Format","counter":-1,"preset":-1,"marker":-1,"format":10,"supported":9}}}

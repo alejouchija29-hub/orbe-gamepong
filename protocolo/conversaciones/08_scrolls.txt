@@ -1,0 +1,116 @@
+# Scrolls (0.78.0): las imágenes de 1 bit de un juego que la placa guarda para imprimir. La placa tiene
+# Magic, sin scrolls. Cada imagen va comprimida con PackBits (app/scrolls.h) y, en cada trozo, en base64.
+@ juego pruebas/juegos/es/magic.json
+
+# orbe.version dice "print" si la placa sabe guardar e imprimir scrolls.
+→ {"jsonrpc":"2.0","id":1,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":1,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+→ {"jsonrpc":"2.0","id":2,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":2,"result":{"max":16,"bytes_max":98304,"used":0,"scrolls":[]}}
+
+# TESORO: 8 filas de ruido (384 bytes), que PackBits deja en 387 (un literal de 128 por cada 128 bytes).
+# Dos trozos: 256 bytes (344 en base64) y 131.
+→ {"jsonrpc":"2.0","id":3,"method":"scrolls.send","params":{"game":"magic","id":"tesoro","name":"TESORO","order":1,"w":384,"h":8,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":3,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":4,"method":"scrolls.chunk","params":{"offset":0,"data":"f2xOdJITJSIuMaHNE74S7UJpZs4k/CPX2o0gl2FqBpVuworUAxNoKNRXHjxd7m5ewEqREV9dO1E+wlOkFq1u5TiUEdAomqNM9cA0fFnK8ISV82EbC1Bo1ZgE+S63KZlVV3mZvnjAEGaHApnlf2zSNbz7j0Sd7uI74ezMjL/1v77Cfwvb+Guc5U+FtgfPRulKSyr71OWPT+FcERKCGKMrGPdy34/Vekdb3uR0NJMmXJGd2YvmVFmKnQ8fDtQq3eDc2F6Qbq0c2avqntPaiJjb4APBQn7rcrhNLAN3exjlL0M5f7Qu2cpqC02rbK8GE39tVdm5VAFS8SuLtuUtPDIuhQ=="}}
+← {"jsonrpc":"2.0","id":4,"result":{"received":256}}
+# El mismo trozo otra vez (se perdió la respuesta): se confirma sin añadir nada.
+→ {"jsonrpc":"2.0","id":5,"method":"scrolls.chunk","params":{"offset":0,"data":"f2xOdJITJSIuMaHNE74S7UJpZs4k/CPX2o0gl2FqBpVuworUAxNoKNRXHjxd7m5ewEqREV9dO1E+wlOkFq1u5TiUEdAomqNM9cA0fFnK8ISV82EbC1Bo1ZgE+S63KZlVV3mZvnjAEGaHApnlf2zSNbz7j0Sd7uI74ezMjL/1v77Cfwvb+Guc5U+FtgfPRulKSyr71OWPT+FcERKCGKMrGPdy34/Vekdb3uR0NJMmXJGd2YvmVFmKnQ8fDtQq3eDc2F6Qbq0c2avqntPaiJjb4APBQn7rcrhNLAN3exjlL0M5f7Qu2cpqC02rbK8GE39tVdm5VAFS8SuLtuUtPDIuhQ=="}}
+← {"jsonrpc":"2.0","id":5,"result":{"received":256}}
+→ {"jsonrpc":"2.0","id":6,"method":"scrolls.chunk","params":{"offset":256,"data":"88x/5Iiw+xG03wLWbGUQX3FsGYgg73JMbgQv8qPsPPbZ3D64NIkn5952m6vJ/QaVJB96R5oLSeJNb2c0lYJ8n3nOzMfpvscDwexvgX4nbje+RfONeq9QywKlVUS8VWpAm6BuqmGnU36VF3bxRDm/XXe5ffN3Mf4fw33xus6+fPJ5Kh0="}}
+← {"jsonrpc":"2.0","id":6,"result":{"result":"new","id":"tesoro"}}
+
+# EN BLANCO: 240 filas en blanco (11520 bytes) caben en 180, en un solo trozo. Con order 0 va primero.
+→ {"jsonrpc":"2.0","id":7,"method":"scrolls.send","params":{"game":"magic","id":"blanco","name":"EN BLANCO","order":0,"w":384,"h":240,"size":180,"crc":"cdb184b7"}}
+← {"jsonrpc":"2.0","id":7,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":8,"method":"scrolls.chunk","params":{"offset":0,"data":"gQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA"}}
+← {"jsonrpc":"2.0","id":8,"result":{"result":"new","id":"blanco"}}
+
+# used cuenta bloques de 4 KB de la flash: uno por scroll.
+→ {"jsonrpc":"2.0","id":9,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":9,"result":{"max":16,"bytes_max":98304,"used":8192,"scrolls":[{"id":"blanco","name":"EN BLANCO","order":0,"h":240,"size":180,"crc":"cdb184b7","valid":true},{"id":"tesoro","name":"TESORO","order":1,"h":8,"size":387,"crc":"dae01a35","valid":true}]}}
+
+# Otra vez el mismo: ya lo tiene. Con otro nombre u orden, lo sustituye.
+→ {"jsonrpc":"2.0","id":10,"method":"scrolls.send","params":{"game":"magic","id":"blanco","name":"EN BLANCO","order":0,"w":384,"h":240,"size":180,"crc":"cdb184b7"}}
+← {"jsonrpc":"2.0","id":10,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":11,"method":"scrolls.chunk","params":{"offset":0,"data":"gQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA"}}
+← {"jsonrpc":"2.0","id":11,"result":{"result":"same","id":"blanco"}}
+→ {"jsonrpc":"2.0","id":12,"method":"scrolls.send","params":{"game":"magic","id":"blanco","name":"EN BLANCO","order":2,"w":384,"h":240,"size":180,"crc":"cdb184b7"}}
+← {"jsonrpc":"2.0","id":12,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":13,"method":"scrolls.chunk","params":{"offset":0,"data":"gQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA"}}
+← {"jsonrpc":"2.0","id":13,"result":{"result":"replaced","id":"blanco"}}
+
+# Errores al empezar: un juego que no está, parámetros que no valen (w es siempre 384; el nombre, en
+# mayúsculas sin tildes) y una imagen de más de 38700 bytes.
+→ {"jsonrpc":"2.0","id":14,"method":"scrolls.list","params":{"game":"nope"}}
+← {"jsonrpc":"2.0","id":14,"error":{"code":-32005,"message":"NotFound"}}
+→ {"jsonrpc":"2.0","id":15,"method":"scrolls.list"}
+← {"jsonrpc":"2.0","id":15,"error":{"code":-32602,"message":"Invalid params","data":{"field":"game"}}}
+→ {"jsonrpc":"2.0","id":16,"method":"scrolls.send","params":{"game":"nope","id":"tesoro","name":"TESORO","order":1,"w":384,"h":8,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":16,"error":{"code":-32005,"message":"NotFound"}}
+→ {"jsonrpc":"2.0","id":17,"method":"scrolls.send","params":{"game":"magic","id":"tesoro","name":"Tesoro","order":1,"w":384,"h":8,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Invalid params","data":{"field":"name"}}}
+→ {"jsonrpc":"2.0","id":18,"method":"scrolls.send","params":{"game":"magic","id":"tesoro","name":"TESORO","order":1,"w":200,"h":8,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":18,"error":{"code":-32602,"message":"Invalid params","data":{"field":"w"}}}
+→ {"jsonrpc":"2.0","id":19,"method":"scrolls.send","params":{"game":"magic","id":"tesoro","name":"TESORO","order":1,"w":384,"h":801,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":19,"error":{"code":-32602,"message":"Invalid params","data":{"field":"h"}}}
+→ {"jsonrpc":"2.0","id":20,"method":"scrolls.send","params":{"game":"magic","id":"grande","name":"GRANDE","order":1,"w":384,"h":800,"size":40000,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":20,"error":{"code":-32008,"message":"TooBig","data":{"max":38700}}}
+
+# Errores al acabar: el CRC no cuadra, o la imagen no da h × 48 bytes (a100 son 96, dos filas, y h dice 3).
+→ {"jsonrpc":"2.0","id":21,"method":"scrolls.send","params":{"game":"magic","id":"roto","name":"ROTO","order":3,"w":384,"h":240,"size":180,"crc":"00000000"}}
+← {"jsonrpc":"2.0","id":21,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":22,"method":"scrolls.chunk","params":{"offset":0,"data":"gQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA"}}
+← {"jsonrpc":"2.0","id":22,"error":{"code":-32002,"message":"Crc"}}
+→ {"jsonrpc":"2.0","id":23,"method":"scrolls.send","params":{"game":"magic","id":"roto","name":"ROTO","order":3,"w":384,"h":3,"size":2,"crc":"f6c59f57"}}
+← {"jsonrpc":"2.0","id":23,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":24,"method":"scrolls.chunk","params":{"offset":0,"data":"oQA="}}
+← {"jsonrpc":"2.0","id":24,"error":{"code":-32003,"message":"Invalid"}}
+
+# Un trozo que no es base64, y otra petición en medio: el scroll a medias se abandona.
+→ {"jsonrpc":"2.0","id":25,"method":"scrolls.chunk","params":{"offset":0,"data":"oQA"}}
+← {"jsonrpc":"2.0","id":25,"error":{"code":-32602,"message":"Invalid params","data":{"field":"data"}}}
+→ {"jsonrpc":"2.0","id":26,"method":"scrolls.send","params":{"game":"magic","id":"tesoro","name":"TESORO","order":1,"w":384,"h":8,"size":387,"crc":"dae01a35"}}
+← {"jsonrpc":"2.0","id":26,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":27,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":27,"result":{"max":16,"bytes_max":98304,"used":8192,"scrolls":[{"id":"tesoro","name":"TESORO","order":1,"h":8,"size":387,"crc":"dae01a35","valid":true},{"id":"blanco","name":"EN BLANCO","order":2,"h":240,"size":180,"crc":"cdb184b7","valid":true}]}}
+→ {"jsonrpc":"2.0","id":28,"method":"scrolls.chunk","params":{"offset":0,"data":"f2xOdJITJSIuMaHNE74S7UJpZs4k/CPX2o0gl2FqBpVuworUAxNoKNRXHjxd7m5ewEqREV9dO1E+wlOkFq1u5TiUEdAomqNM9cA0fFnK8ISV82EbC1Bo1ZgE+S63KZlVV3mZvnjAEGaHApnlf2zSNbz7j0Sd7uI74ezMjL/1v77Cfwvb+Guc5U+FtgfPRulKSyr71OWPT+FcERKCGKMrGPdy34/Vekdb3uR0NJMmXJGd2YvmVFmKnQ8fDtQq3eDc2F6Qbq0c2avqntPaiJjb4APBQn7rcrhNLAN3exjlL0M5f7Qu2cpqC02rbK8GE39tVdm5VAFS8SuLtuUtPDIuhQ=="}}
+← {"jsonrpc":"2.0","id":28,"error":{"code":-32010,"message":"Offset","data":{"received":0}}}
+
+# Borrar uno.
+→ {"jsonrpc":"2.0","id":29,"method":"scrolls.delete","params":{"game":"magic","id":"tesoro"}}
+← {"jsonrpc":"2.0","id":29,"result":{}}
+→ {"jsonrpc":"2.0","id":30,"method":"scrolls.delete","params":{"game":"magic","id":"tesoro"}}
+← {"jsonrpc":"2.0","id":30,"error":{"code":-32005,"message":"NotFound"}}
+→ {"jsonrpc":"2.0","id":31,"method":"scrolls.delete","params":{"game":"magic","id":"Tesoro"}}
+← {"jsonrpc":"2.0","id":31,"error":{"code":-32602,"message":"Invalid params","data":{"field":"id"}}}
+→ {"jsonrpc":"2.0","id":32,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":32,"result":{"max":16,"bytes_max":98304,"used":4096,"scrolls":[{"id":"blanco","name":"EN BLANCO","order":2,"h":240,"size":180,"crc":"cdb184b7","valid":true}]}}
+
+# Con campos (0.83.0, "fields" en orbe.version): los datos son u16 M, la META (los campos y las líneas
+# que los nombran) y la imagen base, sin esas líneas (protocolo/datos/scroll_campos_1.bin: un número
+# de −2 a 5 y una lista al azar, 80 filas). La placa escribe los valores al imprimir.
+→ {"jsonrpc":"2.0","id":40,"method":"scrolls.send","params":{"game":"magic","id":"contador","name":"CONTADOR","order":4,"w":384,"h":80,"size":152,"crc":"acc2f330","fields":2}}
+← {"jsonrpc":"2.0","id":40,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":41,"method":"scrolls.chunk","params":{"offset":0,"data":"WAACAQACBkZ1ZXJ6Yf7///8FAAAAAQAAAAEAAAACAQEGQm90w61uAwADb3JvBXBsYXRhA8ORdQLAAB4AHAEHezF9L3sxfcAARgAUAA15IHsyfSBtb25lZGFzgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA0f+BAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAsQA="}}
+← {"jsonrpc":"2.0","id":41,"result":{"result":"new","id":"contador"}}
+→ {"jsonrpc":"2.0","id":42,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":42,"result":{"max":16,"bytes_max":98304,"used":8192,"scrolls":[{"id":"blanco","name":"EN BLANCO","order":2,"h":240,"size":180,"crc":"cdb184b7","valid":true},{"id":"contador","name":"CONTADOR","order":4,"h":80,"size":152,"crc":"acc2f330","fields":2,"valid":true}]}}
+
+# fields tiene que coincidir con la META (aquí dice 1 y trae 2): Invalid. Y es 1 o 2.
+→ {"jsonrpc":"2.0","id":43,"method":"scrolls.send","params":{"game":"magic","id":"contador","name":"CONTADOR","order":4,"w":384,"h":80,"size":152,"crc":"acc2f330","fields":1}}
+← {"jsonrpc":"2.0","id":43,"result":{"received":0}}
+→ {"jsonrpc":"2.0","id":44,"method":"scrolls.chunk","params":{"offset":0,"data":"WAACAQACBkZ1ZXJ6Yf7///8FAAAAAQAAAAEAAAACAQEGQm90w61uAwADb3JvBXBsYXRhA8ORdQLAAB4AHAEHezF9L3sxfcAARgAUAA15IHsyfSBtb25lZGFzgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEA0f+BAIEAgQCBAIEAgQCBAIEAgQCBAIEAgQCBAIEAsQA="}}
+← {"jsonrpc":"2.0","id":44,"error":{"code":-32003,"message":"Invalid"}}
+→ {"jsonrpc":"2.0","id":45,"method":"scrolls.send","params":{"game":"magic","id":"contador","name":"CONTADOR","order":4,"w":384,"h":80,"size":152,"crc":"acc2f330","fields":3}}
+← {"jsonrpc":"2.0","id":45,"error":{"code":-32602,"message":"Invalid params","data":{"field":"fields"}}}
+# Con campos, el tope es 2 + 8192 + 38700.
+→ {"jsonrpc":"2.0","id":46,"method":"scrolls.send","params":{"game":"magic","id":"grande","name":"GRANDE","order":1,"w":384,"h":800,"size":46895,"crc":"dae01a35","fields":1}}
+← {"jsonrpc":"2.0","id":46,"error":{"code":-32008,"message":"TooBig","data":{"max":46894}}}
+
+# Borrar el juego borra sus scrolls.
+→ {"jsonrpc":"2.0","id":33,"method":"games.delete","params":{"id":"magic"}}
+← {"jsonrpc":"2.0","id":33,"result":{}}
+→ {"jsonrpc":"2.0","id":34,"method":"scrolls.list","params":{"game":"magic"}}
+← {"jsonrpc":"2.0","id":34,"error":{"code":-32005,"message":"NotFound"}}

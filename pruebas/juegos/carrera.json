@@ -1,0 +1,40 @@
+{
+  "format": 8,
+  "game": "carrera",
+  "version": 1,
+  "name": "CARRERA",
+  "players": { "min": 2, "max": 4, "default": 2 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing",
+    "win": "any_counter_winning"
+  },
+  "counters": [
+    {
+      "id": "points",
+      "primary": true,
+      "name": "PUNTOS",
+      "name_one": "PUNTO",
+      "table_label": "PUNTOS",
+      "icon": "star",
+      "tone": "gold",
+      "range": { "min": 0, "max": 30 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "winning": { "when": "at_or_above", "value": 10 },
+      "gauge": "fills"
+    },
+    {
+      "id": "life",
+      "name": "VIDAS",
+      "table_label": "VIDAS",
+      "icon": "heart",
+      "tone": "neutral",
+      "range": { "min": 0, "max": 20 },
+      "start": 5,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains"
+    }
+  ]
+}

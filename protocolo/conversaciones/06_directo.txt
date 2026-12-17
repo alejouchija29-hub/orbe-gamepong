@@ -1,0 +1,59 @@
+# El directo. La placa tiene Magic y una partida recién empezada con la configuración de serie
+# (4 jugadores, 40 vidas, veneno, impuesto y comandante, con turnos): empieza J1, en la pantalla
+# de la partida, con el dial en sus vidas.
+@ juego pruebas/juegos/es/magic.json
+@ partida
+
+→ {"jsonrpc":"2.0","id":1,"method":"live.start"}
+← {"jsonrpc":"2.0","id":1,"result":{"e":"state","game":"magic","name":"MAGIC","hash":"53768105","turns":true,"players":4,"names":["","","",""],"colors":[0,1,2,3],"counters":[{"id":"life","name":"VIDAS","table_label":"VIDAS","icon":"heart","tone":"neutral","enabled":true,"per_opponent":false,"attributable":true},{"id":"poison","name":"VENENO","table_label":"VENENO","icon":"drop","tone":"poison","enabled":true,"per_opponent":false,"attributable":true},{"id":"tax","name":"IMPUESTO","table_label":"IMPUESTO","icon":"pip","tone":"tax","enabled":true,"per_opponent":false,"attributable":false},{"id":"commander","name":"COMANDANTE","table_label":"CMDR","icon":"crown","tone":"commander","enabled":true,"per_opponent":true,"attributable":false}],"values":[[40,0,0,[0,0,0,0]],[40,0,0,[0,0,0,0]],[40,0,0,[0,0,0,0]],[40,0,0,[0,0,0,0]]],"out":[],"turn":{"p":0,"n":1,"t":0},"end":null,"t":0,"screen":"game","sel":{"p":0,"c":0,"o":null},"markers":[{"id":"monarch","type":"holder","name":"MONARCA","icon":"star","tone":"gold","enabled":false},{"id":"initiative","type":"holder","name":"INICIATIVA","icon":"tower","tone":"sand","enabled":false},{"id":"daynight","type":"state","name":"DIA Y NOCHE","values":[{"name":"DIA","icon":"sun","tone":"gold"},{"name":"NOCHE","icon":"moon","tone":"lilac"}],"enabled":false},{"id":"blessing","type":"flag","name":"BENDICION","icon":"gem","tone":"mint","enabled":false}],"marks":[null,null,null,[]]}}
+
+# Tres pasos hacia abajo en las vidas de J1: el evento sale al cerrarse el grupo.
+@ rueda -3
+@ segundos 5
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"change","p":0,"c":0,"d":-3,"v":37,"t":0,"n":1}}
+
+# Una tirada de un dado (v es el valor) y otra de tres D6 (v es el total y rolls, cada dado).
+@ dado 20 14
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"dice","sides":20,"v":14}}
+@ dado 6 4 6 2
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"dice","sides":6,"v":12,"rolls":[4,6,2]}}
+
+# PASAR: ahora juega J2, en el turno 2. El dial va a sus vidas.
+@ pasar
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"turn","p":1,"dur":5,"t":5,"n":2}}
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"sel","p":1,"c":0,"o":null}}
+
+# Los marcadores (paso 71): J2 se hace monarca, se hace de día y J3 tiene la bendición. Sale solo
+# el cambio de cada uno (un "marker"); el estado entero va en el state ("marks"). La placa simulada
+# los pone en SÍ al usarlos (de serie, en Magic van en NO).
+@ marcador monarch 1
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"marker","m":0,"p":1,"t":5,"n":2}}
+@ marcador daynight
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"marker","m":2,"v":0,"t":5,"n":2}}
+@ marcador blessing 2
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"marker","m":3,"p":2,"v":1,"t":5,"n":2}}
+# El monarca pasa de J2 a J4.
+@ marcador monarch 3
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"marker","m":0,"p":3,"from":1,"t":5,"n":2}}
+
+# Las peticiones siguen funcionando con el directo en marcha.
+→ {"jsonrpc":"2.0","id":2,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":2,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+→ {"jsonrpc":"2.0","id":3,"method":"live.stop"}
+← {"jsonrpc":"2.0","id":3,"result":{}}
+# Ya no llegan eventos.
+@ rueda 1
+@ segundos 5
+
+→ {"jsonrpc":"2.0","id":4,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":4,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# Volver a empezar a mitad del turno de J2 (que empezó en el segundo 5; el reloj va por el 10):
+# el state trae el reloj (t) y el turno con el segundo en que empezó, las vidas de J2 a 41 y los
+# marcadores: el monarca, J4; de día; la bendición, J3 (los tres, ya en SÍ).
+→ {"jsonrpc":"2.0","id":5,"method":"live.start"}
+← {"jsonrpc":"2.0","id":5,"result":{"e":"state","game":"magic","name":"MAGIC","hash":"53768105","turns":true,"players":4,"names":["","","",""],"colors":[0,1,2,3],"counters":[{"id":"life","name":"VIDAS","table_label":"VIDAS","icon":"heart","tone":"neutral","enabled":true,"per_opponent":false,"attributable":true},{"id":"poison","name":"VENENO","table_label":"VENENO","icon":"drop","tone":"poison","enabled":true,"per_opponent":false,"attributable":true},{"id":"tax","name":"IMPUESTO","table_label":"IMPUESTO","icon":"pip","tone":"tax","enabled":true,"per_opponent":false,"attributable":false},{"id":"commander","name":"COMANDANTE","table_label":"CMDR","icon":"crown","tone":"commander","enabled":true,"per_opponent":true,"attributable":false}],"values":[[37,0,0,[0,0,0,0]],[41,0,0,[0,0,0,0]],[40,0,0,[0,0,0,0]],[40,0,0,[0,0,0,0]]],"out":[],"turn":{"p":1,"n":2,"t":5},"end":null,"t":10,"screen":"game","sel":{"p":1,"c":0,"o":null},"markers":[{"id":"monarch","type":"holder","name":"MONARCA","icon":"star","tone":"gold","enabled":true},{"id":"initiative","type":"holder","name":"INICIATIVA","icon":"tower","tone":"sand","enabled":false},{"id":"daynight","type":"state","name":"DIA Y NOCHE","values":[{"name":"DIA","icon":"sun","tone":"gold"},{"name":"NOCHE","icon":"moon","tone":"lilac"}],"enabled":true},{"id":"blessing","type":"flag","name":"BENDICION","icon":"gem","tone":"mint","enabled":true}],"marks":[3,null,0,[2]]}}
+
+→ {"jsonrpc":"2.0","id":6,"method":"live.stop"}
+← {"jsonrpc":"2.0","id":6,"result":{}}

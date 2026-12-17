@@ -1,0 +1,105 @@
+{
+  "format": 8,
+  "game": "magic",
+  "version": 7,
+  "name": "MAGIC",
+  "players": { "min": 2, "max": 4, "default": 4 },
+  "end": { "lose": "any_counter_lethal", "finish": "one_left_standing" },
+  "counters": [
+    {
+      "id": "life",
+      "primary": true,
+      "name": "LIFE",
+      "name_one": "LIFE",
+      "table_label": "LIFE",
+      "icon": "heart",
+      "tone": "neutral",
+      "attributable": true,
+      "range": { "min": -99, "max": 999 },
+      "start": 40,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains",
+      "setting": { "type": "start", "min": 1, "max": 999, "step": 1, "default": 40 }
+    },
+    {
+      "id": "poison",
+      "name": "POISON",
+      "table_label": "POISON",
+      "icon": "drop",
+      "tone": "poison",
+      "attributable": true,
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 10 },
+      "gauge": "fills",
+      "setting": { "type": "toggle", "default": true }
+    },
+    {
+      "id": "tax",
+      "name": "TAX",
+      "table_label": "TAX",
+      "icon": "pip",
+      "tone": "tax",
+      "range": { "min": 0, "max": 20 },
+      "start": 0,
+      "wheel": { "step": 2 },
+      "gauge": "fills",
+      "rising_is_bad": true,
+      "setting": { "type": "toggle", "default": true }
+    },
+    {
+      "id": "commander",
+      "name": "COMMANDER",
+      "table_label": "CMDR",
+      "icon": "crown",
+      "tone": "commander",
+      "per_opponent": true,
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 21 },
+      "gauge": "fills",
+      "effects": [ { "on_add": "subtract_from", "counter": "life" } ],
+      "setting": { "type": "toggle", "default": true }
+    }
+  ],
+  "markers": [
+    {
+      "id": "monarch",
+      "type": "holder",
+      "name": "MONARCH",
+      "icon": "star",
+      "tone": "gold",
+      "setting": { "type": "toggle", "default": false }
+    },
+    {
+      "id": "initiative",
+      "type": "holder",
+      "name": "INITIATIVE",
+      "icon": "tower",
+      "tone": "sand",
+      "setting": { "type": "toggle", "default": false }
+    },
+    {
+      "id": "daynight",
+      "type": "state",
+      "name": "DAY/NIGHT",
+      "values": [ { "name": "DAY", "icon": "sun", "tone": "gold" }, { "name": "NIGHT", "icon": "moon", "tone": "lilac" } ],
+      "setting": { "type": "toggle", "default": false }
+    },
+    {
+      "id": "blessing",
+      "type": "flag",
+      "name": "BLESSING",
+      "icon": "gem",
+      "tone": "mint",
+      "setting": { "type": "toggle", "default": false }
+    }
+  ],
+  "presets": {
+    "commander": { "name": "COMMANDER", "players": 4, "life": 40, "poison": true, "tax": true, "commander": true },
+    "standard": { "name": "STANDARD", "players": 2, "life": 20, "poison": true, "tax": false, "commander": false }
+  }
+}

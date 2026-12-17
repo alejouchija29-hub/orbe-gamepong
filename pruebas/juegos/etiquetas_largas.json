@@ -1,0 +1,61 @@
+{
+  "format": 8,
+  "game": "etiquetas",
+  "version": 1,
+  "name": "ETIQUETAS",
+  "players": { "min": 2, "max": 4, "default": 4 },
+  "end": { "lose": "any_counter_lethal", "finish": "one_left_standing" },
+  "counters": [
+    {
+      "id": "anchas",
+      "primary": true,
+      "name": "ANCHAS",
+      "table_label": "WWWWWWWWWWWW",
+      "icon": "heart",
+      "tone": "neutral",
+      "range": { "min": -99, "max": 999 },
+      "start": 40,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains",
+      "setting": { "type": "start", "min": 1, "max": 999, "step": 1, "default": 40 }
+    },
+    {
+      "id": "altas",
+      "name": "ALTAS",
+      "table_label": "Q,_[$@Q,_[$@",
+      "icon": "drop",
+      "tone": "poison",
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 10 },
+      "gauge": "fills",
+      "setting": { "type": "toggle", "default": true }
+    },
+    {
+      "id": "anchas_m",
+      "name": "ANCHAS M",
+      "table_label": "MMMMMMMMMMMM",
+      "icon": "pip",
+      "tone": "tax",
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "gauge": "fills",
+      "setting": { "type": "toggle", "default": true }
+    },
+    {
+      "id": "altas_u",
+      "name": "ALTAS U",
+      "table_label": "QUQUQUQUQUQU",
+      "icon": "crown",
+      "tone": "commander",
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "gauge": "fills",
+      "setting": { "type": "toggle", "default": true }
+    }
+  ]
+}

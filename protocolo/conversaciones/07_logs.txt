@@ -1,0 +1,30 @@
+# Los logs: las líneas de depuración de la placa solo salen tras log.start. La placa guarda las
+# últimas (4 KB) y las manda al empezar: no se pierden las del arranque. Cada «@ log» es una línea
+# que escribe la placa (nivel, área y texto).
+@ log info placa Orbe 0.76.0
+@ log info juego activo magic (v7)
+
+# Sin log.start no sale nada, aunque la placa escriba.
+→ {"jsonrpc":"2.0","id":1,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":1,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# log.start: la respuesta y, detrás, lo guardado.
+→ {"jsonrpc":"2.0","id":2,"method":"log.start"}
+← {"jsonrpc":"2.0","id":2,"result":{}}
+← {"jsonrpc":"2.0","method":"log.event","params":{"area":"placa","level":"info","text":"Orbe 0.76.0"}}
+← {"jsonrpc":"2.0","method":"log.event","params":{"area":"juego","level":"info","text":"activo magic (v7)"}}
+
+# Lo que escribe la placa desde entonces sale al momento, con su nivel.
+@ log warn guardado partida: no vale (otra versión o datos dañados); se ignora
+← {"jsonrpc":"2.0","method":"log.event","params":{"area":"guardado","level":"warn","text":"partida: no vale (otra versión o datos dañados); se ignora"}}
+@ log error luz fallo
+← {"jsonrpc":"2.0","method":"log.event","params":{"area":"luz","level":"error","text":"fallo"}}
+→ {"jsonrpc":"2.0","id":3,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":3,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# log.stop: deja de salir (y lo que se escriba queda guardado para el próximo log.start).
+→ {"jsonrpc":"2.0","id":4,"method":"log.stop"}
+← {"jsonrpc":"2.0","id":4,"result":{}}
+@ log info guardado config: no hay o no vale; se usa la de serie del juego
+→ {"jsonrpc":"2.0","id":5,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":5,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}

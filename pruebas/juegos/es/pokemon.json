@@ -1,0 +1,29 @@
+{
+  "format": 8,
+  "game": "pokemon",
+  "version": 2,
+  "name": "POKEMON",
+  "players": { "min": 2, "max": 2, "default": 2 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing",
+    "win": "any_counter_winning"
+  },
+  "counters": [
+    {
+      "id": "prizes",
+      "primary": true,
+      "name": "PREMIOS",
+      "name_one": "PREMIO",
+      "table_label": "PREMIOS",
+      "icon": "flag",
+      "tone": "sky",
+      "range": { "min": 0, "max": 6 },
+      "start": 6,
+      "wheel": { "step": 1 },
+      "winning": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains",
+      "setting": { "type": "start", "min": 1, "max": 6, "step": 1, "default": 6 }
+    }
+  ]
+}

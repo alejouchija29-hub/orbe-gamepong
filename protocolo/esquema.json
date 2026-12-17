@@ -1,0 +1,2358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orbe.fardel.es/protocolo/esquema.json",
+  "title": "Orbe protocol",
+  "description": "Every message of the Orbe USB protocol 3: requests, responses, errors, live events, log lines and history lines.",
+  "$comment": "La forma de cada mensaje del protocolo 3 (docs/protocol.md): peticiones, respuestas, errores, eventos del directo y líneas del historial (formato 4). Un mensaje entero se valida con #/$defs/message; el params y el result de cada método, con #/$defs/methods/<método>/params y /result. Es estricto con lo que manda la placa (additionalProperties: false): un cliente, en cambio, ignora lo que no conoce.",
+  "$ref": "#/$defs/message",
+  "$defs": {
+    "id": {
+      "description": "Request id: an integer from 0 to 2^31-1 or a string of up to 32 characters.",
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        { "type": "string", "maxLength": 32 }
+      ]
+    },
+    "message": {
+      "description": "Any message: a request, a response, an error response or a notification.",
+      "oneOf": [
+        { "$ref": "#/$defs/request" },
+        { "$ref": "#/$defs/response" },
+        { "$ref": "#/$defs/error_response" },
+        { "$ref": "#/$defs/notification" }
+      ]
+    },
+    "request": {
+      "description": "Request, from the computer to the board.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method"],
+      "properties": {
+        "jsonrpc": {
+          "description": "JSON-RPC version: 2.0.",
+          "const": "2.0"
+        },
+        "id": { "$ref": "#/$defs/id" },
+        "method": {
+          "description": "Method name.",
+          "type": "string"
+        },
+        "params": {
+          "description": "Parameters, by name.",
+          "type": "object"
+        }
+      }
+    },
+    "response": {
+      "description": "Response from the board: the request went well.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "result"],
+      "properties": {
+        "jsonrpc": {
+          "description": "JSON-RPC version: 2.0.",
+          "const": "2.0"
+        },
+        "id": { "$ref": "#/$defs/id" },
+        "result": {
+          "description": "What the method returns."
+        }
+      }
+    },
+    "error_response": {
+      "description": "Response from the board: the request failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "error"],
+      "properties": {
+        "jsonrpc": {
+          "description": "JSON-RPC version: 2.0.",
+          "const": "2.0"
+        },
+        "id": {
+          "description": "Id of the request, or null if it could not be read (-32700, -32600).",
+          "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }]
+        },
+        "error": { "$ref": "#/$defs/error" }
+      }
+    },
+    "notification": {
+      "description": "Notification from the board, without id: live.event or log.event.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "method", "params"],
+      "properties": {
+        "jsonrpc": {
+          "description": "JSON-RPC version: 2.0.",
+          "const": "2.0"
+        },
+        "method": {
+          "description": "Method name: live.event, or log.event after log.start.",
+          "enum": ["live.event", "log.event"]
+        },
+        "params": {
+          "description": "The event: a live event (live.event) or a log line (log.event).",
+          "oneOf": [{ "$ref": "#/$defs/live_event" }, { "$ref": "#/$defs/log_event" }]
+        }
+      }
+    },
+    "error": {
+      "description": "An error, with a code and a message.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "description": "Error code.",
+          "enum": [
+            -32700, -32600, -32601, -32602, -32603, -32001, -32002, -32003, -32004, -32005, -32006,
+            -32007, -32008, -32009, -32010
+          ]
+        },
+        "message": {
+          "description": "Message for people; not to compare.",
+          "type": "string"
+        },
+        "data": {
+          "description": "Extra information for some codes.",
+          "oneOf": [
+            { "$ref": "#/$defs/error_data_field" },
+            { "$ref": "#/$defs/error_data_shape" },
+            { "$ref": "#/$defs/error_data_rule" },
+            { "$ref": "#/$defs/error_data_max" },
+            { "$ref": "#/$defs/error_data_received" }
+          ]
+        }
+      }
+    },
+    "error_data_field": {
+      "description": "With -32602: the parameter that is not valid.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": { "field": { "description": "Name of the parameter.", "type": "string" } }
+    },
+    "error_data_shape": {
+      "description": "With -32003: the game does not match its schema.",
+      "$comment": "-32003: el juego no casa con juegos/esquema.json. shape es dónde (\"counters[1].range.min\"; \"\" es el documento entero) y reason, qué.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape", "reason"],
+      "properties": {
+        "shape": {
+          "description": "Where it fails, such as counters[1].range.min; empty for the whole document.",
+          "type": "string",
+          "maxLength": 63
+        },
+        "reason": {
+          "description": "What fails in the shape.",
+          "$ref": "#/$defs/shape_reason"
+        }
+      }
+    },
+    "error_data_rule": {
+      "description": "With -32003: the shape is right but a rule fails.",
+      "$comment": "-32003: el juego tiene la forma bien pero falla una regla. counter, preset y marker (paso 70), el índice del contador, del modo y del marcador (-1 si no va con uno). Con la regla Format (paso 76) lleva además format, el que pide el juego, y supported, el que lee la placa.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "counter", "preset", "marker"],
+      "properties": {
+        "rule": {
+          "description": "The rule that fails.",
+          "$ref": "#/$defs/rule"
+        },
+        "counter": {
+          "description": "Index of the counter involved, or -1.",
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 5
+        },
+        "preset": {
+          "description": "Index of the mode involved, or -1.",
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 3
+        },
+        "marker": {
+          "description": "Index of the marker involved, or -1.",
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 3
+        },
+        "format": {
+          "description": "With rule Format: the format the game asks for.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "supported": {
+          "description": "With rule Format: the game format this board reads (orbe.version format).",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "error_data_max": {
+      "description": "With -32008: the largest size of a game or of a scroll.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max"],
+      "properties": { "max": { "description": "Largest size, in bytes.", "type": "integer" } }
+    },
+    "error_data_received": {
+      "description": "With -32010: the bytes the board already has.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["received"],
+      "properties": {
+        "received": {
+          "description": "Bytes received so far.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "shape_reason": {
+      "description": "What fails in the shape of a game.",
+      "$comment": "Qué falla de la forma (MotivoForma en app/juego_json).",
+      "enum": [
+        "Size", "Syntax", "Memory", "Object", "List", "Count", "Missing", "Unknown", "Duplicate",
+        "Integer", "String", "Boolean", "Value", "Enum", "Char"
+      ]
+    },
+    "rule": {
+      "description": "The rule of the game that fails.",
+      "$comment": "Las reglas de app/juego_validar (ReglaJuego) y de reglas.js en el editor. protocolo/esquema.json.",
+      "enum": [
+        "IdEmpty", "IdInvalid", "GameName", "Players", "CounterCount", "CounterId", "Primary",
+        "PrimaryConflict", "Text", "IconTone", "Range", "WheelStep", "Lethal", "StartLethal",
+        "Winning", "StartWinning", "WinningConflict", "SettingRange", "ToggleDefault", "Effect",
+        "RisingIsBad", "Attributable", "EndWin", "PresetCount", "PresetId", "PresetName",
+        "PresetPlayers", "PresetValue", "PresetIncomplete", "MarkerCount", "RadialSlots",
+        "MarkerId", "MarkerText", "MarkerLook", "StateValues", "MarkerAdds", "OrderIds", "Format",
+        "UnknownIcon", "UnknownTone"
+      ]
+    },
+    "hex8": {
+      "description": "Eight lowercase hexadecimal digits.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$"
+    },
+    "icon": {
+      "description": "Icon of a counter or marker, from the game schema.",
+      "$comment": "El icono de un contador (desde la 0.68.1, en el state): los de juegos/esquema.json, en su orden (lo vigila pruebas/ejecutar.sh).",
+      "enum": [
+        "heart", "drop", "crown", "pip", "star", "flag", "shield", "sword", "skull", "potion",
+        "tower", "key", "flame", "bolt", "moon", "sun", "leaf", "gem", "coin", "die", "hourglass",
+        "book", "target", "eye",
+        "n0", "n1", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "diamond", "tree", "fist", "spiral",
+        "gear", "sparkle", "claw", "brick", "sheep", "wheat", "mountain", "card", "hand", "trophy",
+        "snowflake", "up", "down", "plus", "minus"
+      ]
+    },
+    "tone": {
+      "description": "Tone of a counter or marker, from the game schema.",
+      "$comment": "El tono de un contador (desde la 0.68.1, en el state): los de juegos/esquema.json, en su orden (lo vigila pruebas/ejecutar.sh).",
+      "enum": [
+        "neutral", "poison", "commander", "tax", "gold", "lime", "mint", "sky", "lilac", "magenta",
+        "pink", "sand"
+      ]
+    },
+    "game_id": {
+      "description": "Game id: 1 to 15 characters of a-z, 0-9 and _.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,15}$"
+    },
+    "scroll_id": {
+      "description": "Scroll id: 1 to 15 characters of a-z, 0-9 and _.",
+      "$comment": "SCROLL_ID_MAX (app/scrolls.h); la placa lo guarda en /scrolls/<juego>/<id>.bin.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,15}$"
+    },
+    "scroll_name": {
+      "description": "Name of a scroll: 1 to 16 characters of ASCII 0x20 to 0x5F.",
+      "$comment": "SCROLL_NOMBRE_MAX (app/scrolls.h): como el nombre de un juego, mayúsculas sin tildes.",
+      "type": "string",
+      "pattern": "^[ -_]{1,16}$"
+    },
+    "game_name": {
+      "description": "Name of a game in its language: up to 10 characters of ASCII 0x20 to 0x5F.",
+      "type": "string",
+      "pattern": "^[ -_]{1,10}$"
+    },
+    "player": {
+      "description": "A player, counting from 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "counter": {
+      "description": "A counter: its position in counters.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "marker": {
+      "description": "A marker: its position in markers.",
+      "$comment": "Paso 71: un marcador, su posición en markers (de la cabecera o del state).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "marker_type": {
+      "description": "Kind of marker: holder, state or flag.",
+      "enum": ["holder", "state", "flag"]
+    },
+    "marks": {
+      "description": "State of each marker, in markers order. A holder gives its owner or null, a state the index of its value or null, a flag the players that have it.",
+      "$comment": "Paso 71: cómo están los marcadores, uno por cada uno de markers: una marca (holder), su dueño o null; un estado (state), el índice de su valor o null; un sí/no (flag), la lista de los que lo tienen.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "oneOf": [
+          { "type": "null" },
+          { "type": "integer", "minimum": 0, "maximum": 3 },
+          { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/player" } }
+        ]
+      }
+    },
+    "value": {
+      "description": "Value of a counter.",
+      "type": "integer",
+      "minimum": -99,
+      "maximum": 999
+    },
+    "delta": {
+      "description": "Change of a value, never 0.",
+      "type": "integer",
+      "minimum": -1098,
+      "maximum": 1098,
+      "not": { "const": 0 }
+    },
+    "seconds": {
+      "description": "A time in seconds.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "turn_n": {
+      "description": "Turn number.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "player_name": {
+      "description": "Name of a player: up to 7 characters of A-Z, 0-9 and space, none at the ends; empty for no name.",
+      "type": "string",
+      "pattern": "^([A-Z0-9]([A-Z0-9 ]{0,5}[A-Z0-9])?)?$"
+    },
+    "color": {
+      "description": "Colour of a player, from a palette of 8.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 7
+    },
+    "screen": {
+      "description": "Screen the board is on.",
+      "enum": ["game", "pause", "menu", "end", "tools"]
+    },
+    "result": {
+      "description": "How a game ended: win, draw, loss (a one-player game) or ongoing.",
+      "enum": ["win", "draw", "loss", "ongoing"]
+    },
+    "cause": {
+      "description": "Why the game ended: goal or last_standing.",
+      "enum": ["goal", "last_standing"]
+    },
+    "players_of": {
+      "description": "A list with one element per player.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4
+    },
+    "methods": {
+      "description": "The params and result of each method.",
+      "orbe.version": {
+        "result": {
+          "description": "Versions of the firmware and of its formats.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "protocol", "format", "history", "live"],
+          "properties": {
+            "version": {
+              "description": "Firmware version, as major.minor.patch.",
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "protocol": {
+              "description": "Protocol version: 3.",
+              "const": 3
+            },
+            "format": {
+              "description": "Version of the game format.",
+              "type": "integer",
+              "minimum": 5
+            },
+            "history": {
+              "description": "Version of the history format.",
+              "type": "integer",
+              "minimum": 4
+            },
+            "live": {
+              "description": "Version of the live events.",
+              "type": "integer",
+              "minimum": 3
+            },
+            "board": {
+              "description": "Which board this is: s3-knob-lcd-1.8 or p4-knob-amoled-1.75; absent before 0.81.0 (then it is the S3).",
+              "$comment": "PLACA_MODELO de hw/s3/placa_s3.h y hw/p4/placa_p4.h (PlacaProtocolo::modelo()).",
+              "type": "string",
+              "pattern": "^[a-z0-9.-]{1,40}$"
+            },
+            "ble": {
+              "description": "The board can speak this protocol over Bluetooth LE; absent before 0.77.0.",
+              "type": "boolean"
+            },
+            "print": {
+              "description": "The board keeps scrolls and prints them (scrolls.*); absent before 0.78.0.",
+              "$comment": "PlacaProtocolo::tiene_impresora(): la capacidad, no si hay una impresora enlazada.",
+              "type": "boolean"
+            },
+            "fields": {
+              "description": "The board keeps scrolls with fields and writes their values when printing; absent before 0.83.0.",
+              "$comment": "Sale junto a print. Con él, scrolls.send admite fields (app/scrolls_campos.h).",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "games.list": {
+        "result": {
+          "description": "The games on the board and which is active.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max", "active", "game_on", "games"],
+          "properties": {
+            "max": {
+              "description": "Most games the board holds.",
+              "type": "integer"
+            },
+            "active": {
+              "description": "Id of the active game, or null.",
+              "oneOf": [{ "$ref": "#/$defs/game_id" }, { "type": "null" }]
+            },
+            "game_on": {
+              "description": "Whether a game is in progress.",
+              "type": "boolean"
+            },
+            "games": {
+              "description": "The games stored on the board.",
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "title": "Game on the board",
+                "description": "One game on the board.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "size", "hash", "valid", "name"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/game_id" },
+                  "size": {
+                    "description": "Size of the file, in bytes.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "hash": {
+                    "description": "Hash of the game file.",
+                    "$ref": "#/$defs/hex8"
+                  },
+                  "valid": {
+                    "description": "Whether the board accepts the game.",
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "description": "Why the game is not valid, if it is not: a rule, or Shape, FileId, Read or TooBig.",
+                    "oneOf": [
+                      { "$ref": "#/$defs/rule" },
+                      { "enum": ["Shape", "FileId", "Read", "TooBig"] }
+                    ]
+                  },
+                  "name": {
+                    "description": "Name of the game, or null if it cannot be read.",
+                    "oneOf": [{ "$ref": "#/$defs/game_name" }, { "type": "null" }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "games.send": {
+        "params": {
+          "description": "Starts sending a game.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size", "crc"],
+          "properties": {
+            "size": {
+              "description": "Bytes of the game JSON, in UTF-8.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "crc": {
+              "description": "CRC32 of those bytes.",
+              "$ref": "#/$defs/hex8"
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/received" }
+      },
+      "games.chunk": {
+        "params": {
+          "description": "One piece of the game being sent.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offset", "data"],
+          "properties": {
+            "offset": {
+              "description": "Position of the piece, in UTF-8 bytes.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "data": {
+              "description": "The piece of JSON, without splitting a character. The whole line is at most 512 bytes.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "result": {
+          "description": "The bytes received, or the outcome once the game is complete.",
+          "oneOf": [
+            { "$ref": "#/$defs/received" },
+            {
+              "description": "Outcome of the complete game.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["result", "id", "hash"],
+              "properties": {
+                "result": {
+                  "description": "new, replaced or same, as against the games already on the board.",
+                  "enum": ["new", "replaced", "same"]
+                },
+                "id": {
+                  "description": "Id of the saved game.",
+                  "$ref": "#/$defs/game_id"
+                },
+                "hash": {
+                  "description": "Hash of the saved game.",
+                  "$ref": "#/$defs/hex8"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "games.delete": {
+        "params": {
+          "description": "Deletes a game.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "description": "Id of the game to delete.",
+              "$ref": "#/$defs/game_id"
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/empty" }
+      },
+      "games.read": {
+        "params": {
+          "description": "Reads a piece of the JSON of a game on the board, valid or not.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": {
+              "description": "Id of the game to read.",
+              "$ref": "#/$defs/game_id"
+            },
+            "offset": {
+              "description": "Position to read from, in bytes; 0 if omitted.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "result": {
+          "description": "A piece of the game file.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size", "data", "end"],
+          "properties": {
+            "size": {
+              "description": "Size of the whole file, in bytes.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "data": {
+              "description": "Up to 256 bytes of the JSON, without splitting a character; empty at the end.",
+              "type": "string",
+              "maxLength": 256
+            },
+            "end": {
+              "description": "Whether the end of the file was reached.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "history.list": {
+        "result": {
+          "description": "The games saved in the history.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max", "active", "games"],
+          "properties": {
+            "max": {
+              "description": "Most games the history holds.",
+              "type": "integer"
+            },
+            "active": {
+              "description": "Number of the game in progress, or null.",
+              "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+            },
+            "games": {
+              "description": "The saved games.",
+              "type": "array",
+              "items": {
+                "title": "Saved game",
+                "description": "One saved game.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "n", "uid", "game", "hash", "size", "crc", "format", "status", "dur", "turns",
+                  "ago"
+                ],
+                "properties": {
+                  "n": {
+                    "description": "Number of the game, to read it.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "uid": {
+                    "description": "Identifier of the game, unique to each board.",
+                    "$ref": "#/$defs/hex8"
+                  },
+                  "game": {
+                    "description": "Id of the game that was played.",
+                    "$ref": "#/$defs/game_id"
+                  },
+                  "hash": {
+                    "description": "Hash of the game file when it started.",
+                    "$ref": "#/$defs/hex8"
+                  },
+                  "size": {
+                    "description": "Size of the history file, in bytes.",
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "crc": {
+                    "description": "CRC32 of the history file.",
+                    "$ref": "#/$defs/hex8"
+                  },
+                  "format": {
+                    "description": "Format of the history file. Of a format other than the board's (orbe.version history), only n, uid, game, hash, size, crc and format can be trusted: status is unfinished, dur and turns are 0.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "status": {
+                    "description": "finished, unfinished or ongoing.",
+                    "enum": ["finished", "unfinished", "ongoing"]
+                  },
+                  "dur": {
+                    "description": "Duration of the game, in seconds.",
+                    "$ref": "#/$defs/seconds"
+                  },
+                  "turns": {
+                    "description": "Turns played.",
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ago": {
+                    "description": "Seconds since it ended, or null if the board does not know.",
+                    "oneOf": [{ "$ref": "#/$defs/seconds" }, { "type": "null" }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "history.read": {
+        "params": {
+          "description": "Reads a piece of a history file.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["n", "offset"],
+          "properties": {
+            "n": {
+              "description": "Number of the game.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "offset": {
+              "description": "Position to read from, in bytes.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "result": {
+          "description": "A piece of the file.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size", "data", "end"],
+          "properties": {
+            "size": {
+              "description": "Size of the whole file, in bytes.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "data": {
+              "description": "Up to 256 bytes of the file, in ASCII; empty at the end.",
+              "type": "string",
+              "maxLength": 256
+            },
+            "end": {
+              "description": "Whether the end of the file was reached.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "history.forget": {
+        "params": {
+          "description": "Forgets a saved game.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["n"],
+          "properties": {
+            "n": {
+              "description": "Number of the game to forget.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/empty" }
+      },
+      "battery.get": {
+        "result": {
+          "description": "State of the battery.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["usb", "percent", "mv", "low", "critical"],
+          "properties": {
+            "usb": {
+              "description": "Whether the board is on USB power.",
+              "type": "boolean"
+            },
+            "percent": {
+              "description": "Charge, from 0 to 100, or null if unknown.",
+              "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 100 }, { "type": "null" }]
+            },
+            "mv": {
+              "description": "Voltage, in millivolts.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "low": {
+              "description": "Whether the charge is low.",
+              "type": "boolean"
+            },
+            "critical": {
+              "description": "Whether the charge is critical.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "names.get": {
+        "result": {
+          "description": "Names and colours of the players.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["names", "recent", "colors"],
+          "properties": {
+            "names": {
+              "description": "Current names, one per player; empty for no name.",
+              "type": "array",
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/player_name" }
+            },
+            "recent": {
+              "description": "Recent names, up to 8, newest first.",
+              "type": "array",
+              "maxItems": 8,
+              "items": { "$ref": "#/$defs/player_name" }
+            },
+            "colors": {
+              "description": "Colour of each of the 4 players.",
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "type": "integer", "minimum": 0, "maximum": 7 }
+            }
+          }
+        }
+      },
+      "names.set": {
+        "params": {
+          "description": "Sets the name of a player.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p", "name"],
+          "properties": {
+            "p": {
+              "description": "Player to rename.",
+              "$ref": "#/$defs/player"
+            },
+            "name": {
+              "description": "New name; empty to clear it.",
+              "type": "string"
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/empty" }
+      },
+      "colors.set": {
+        "params": {
+          "description": "Sets the colour of a player.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p", "color"],
+          "properties": {
+            "p": {
+              "description": "Player that changes colour.",
+              "$ref": "#/$defs/player"
+            },
+            "color": {
+              "description": "Colour, from 0 to 7.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/empty" }
+      },
+      "live.start": {
+        "result": {
+          "description": "The whole game, as it is now.",
+          "$ref": "#/$defs/state"
+        }
+      },
+      "live.stop": { "result": { "description": "Nothing.", "$ref": "#/$defs/empty" } },
+      "log.start": {
+        "result": {
+          "description": "Nothing: the lines kept by the board, and then the new ones, come as log.event.",
+          "$ref": "#/$defs/empty"
+        }
+      },
+      "log.stop": { "result": { "description": "Nothing.", "$ref": "#/$defs/empty" } },
+      "scrolls.list": {
+        "params": {
+          "description": "Which game's scrolls to list.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["game"],
+          "properties": {
+            "game": { "description": "Id of a game on the board.", "$ref": "#/$defs/game_id" }
+          }
+        },
+        "result": {
+          "description": "The scrolls of the game, lower order first, and how much room they take.",
+          "$comment": "0.78.0. Orden: order y, si empatan, id; los que no se entienden (otra versión de la cabecera), al final. used cuenta bloques de 4 KB de la flash, como bytes_max (SCROLLS_JUEGO_BYTES_MAX).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max", "bytes_max", "used", "scrolls"],
+          "properties": {
+            "max": { "description": "Most scrolls a game holds.", "type": "integer" },
+            "bytes_max": {
+              "description": "Most bytes of flash the scrolls of a game take.",
+              "type": "integer"
+            },
+            "used": {
+              "description": "Bytes of flash the scrolls of this game take, in whole 4 KB blocks.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "scrolls": {
+              "description": "The scrolls stored for the game.",
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "title": "Scroll on the board",
+                "description": "One scroll; one the board cannot read only has id, size and valid.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "size", "valid"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/scroll_id" },
+                  "name": { "$ref": "#/$defs/scroll_name" },
+                  "order": {
+                    "description": "Position in the list: lower first.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "h": {
+                    "description": "Rows of the image, 384 dots each.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 800
+                  },
+                  "size": {
+                    "description": "Bytes of the data sent (of the whole file if it cannot be read).",
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "crc": { "description": "CRC32 of the data sent.", "$ref": "#/$defs/hex8" },
+                  "fields": {
+                    "description": "Fields of the scroll, if it has any.",
+                    "$comment": "0.83.0: los de la versión 2 de la cabecera (app/scrolls_campos.h).",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
+                  },
+                  "valid": {
+                    "description": "Whether the board can read the scroll; one it cannot can still be deleted.",
+                    "type": "boolean"
+                  }
+                },
+                "if": { "properties": { "valid": { "const": true } } },
+                "then": { "required": ["name", "order", "h", "crc"] },
+                "else": { "maxProperties": 3 }
+              }
+            }
+          }
+        }
+      },
+      "scrolls.send": {
+        "params": {
+          "description": "Starts sending a scroll of a game: its image compressed with PackBits.",
+          "$comment": "0.78.0. La imagen: 384 puntos por fila (48 bytes, el bit 0 a la izquierda, 1 = negro), las filas seguidas y comprimidas con PackBits (app/scrolls.h). Luego, scrolls.chunk como games.chunk, con los bytes en base64.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["game", "id", "name", "order", "w", "h", "size", "crc"],
+          "properties": {
+            "game": { "description": "Id of a game on the board.", "$ref": "#/$defs/game_id" },
+            "id": { "description": "Id of the scroll: a new one, or one to replace.", "$ref": "#/$defs/scroll_id" },
+            "name": { "$ref": "#/$defs/scroll_name" },
+            "order": {
+              "description": "Position in the list: lower first.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "w": { "description": "Width of the image in dots: 384.", "const": 384 },
+            "h": {
+              "description": "Rows of the image.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 800
+            },
+            "size": {
+              "description": "Bytes of the data: the compressed image, at most 38700; with fields, at most 46894.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "crc": { "description": "CRC32 of those bytes.", "$ref": "#/$defs/hex8" },
+            "fields": {
+              "description": "Fields of the scroll: the data are then its fields and lines, and the image without those lines.",
+              "$comment": "0.83.0, solo si orbe.version dice fields. Los datos: u16 M, la META (M bytes) y la imagen base con PackBits; los bytes, en app/scrolls_campos.h. Tiene que coincidir con el n_campos de la META (si no, Invalid).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2
+            }
+          }
+        },
+        "result": { "$ref": "#/$defs/received" }
+      },
+      "scrolls.chunk": {
+        "params": {
+          "description": "One piece of the scroll being sent.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offset", "data"],
+          "properties": {
+            "offset": {
+              "description": "Position of the piece, in bytes of the data.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "data": {
+              "description": "The piece, 1 to 256 bytes in base64 (with = padding).",
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 344,
+              "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+            }
+          }
+        },
+        "result": {
+          "description": "The bytes received, or the outcome once the scroll is complete.",
+          "oneOf": [
+            { "$ref": "#/$defs/received" },
+            {
+              "description": "Outcome of the complete scroll.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["result", "id"],
+              "properties": {
+                "result": {
+                  "description": "new, replaced or same, as against the scrolls the game already has.",
+                  "enum": ["new", "replaced", "same"]
+                },
+                "id": { "description": "Id of the saved scroll.", "$ref": "#/$defs/scroll_id" }
+              }
+            }
+          ]
+        }
+      },
+      "scrolls.delete": {
+        "params": {
+          "description": "Deletes a scroll of a game.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["game", "id"],
+          "properties": {
+            "game": { "description": "Id of the game.", "$ref": "#/$defs/game_id" },
+            "id": { "description": "Id of the scroll to delete.", "$ref": "#/$defs/scroll_id" }
+          }
+        },
+        "result": { "$ref": "#/$defs/empty" }
+      }
+    },
+    "empty": {
+      "description": "An empty object.",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "received": {
+      "description": "How many bytes of the game or scroll the board has.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["received"],
+      "properties": {
+        "received": {
+          "description": "Bytes received so far.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "game_event": {
+      "description": "An event of the game, the same in the history and in the live stream.",
+      "oneOf": [
+        { "$ref": "#/$defs/ev_change" },
+        { "$ref": "#/$defs/ev_effect" },
+        { "$ref": "#/$defs/ev_first" },
+        { "$ref": "#/$defs/ev_turn" },
+        { "$ref": "#/$defs/ev_out" },
+        { "$ref": "#/$defs/ev_back" },
+        { "$ref": "#/$defs/ev_end" },
+        { "$ref": "#/$defs/ev_reopen" },
+        { "$ref": "#/$defs/ev_restore" },
+        { "$ref": "#/$defs/ev_fix" },
+        { "$ref": "#/$defs/ev_marker" }
+      ]
+    },
+    "live_event": {
+      "description": "The params of live.event: an event of the game or one that only goes live.",
+      "oneOf": [
+        { "$ref": "#/$defs/game_event" },
+        { "$ref": "#/$defs/state" },
+        { "$ref": "#/$defs/ev_sel" },
+        { "$ref": "#/$defs/ev_screen" },
+        { "$ref": "#/$defs/ev_dice" },
+        { "$ref": "#/$defs/ev_coin" },
+        { "$ref": "#/$defs/ev_pick" }
+      ]
+    },
+    "log_event": {
+      "title": "log",
+      "description": "The params of log.event: one line of the board's debug log.",
+      "$comment": "Paso 76: una línea de app/log.h. area es una palabra en minúsculas (hasta 15 bytes); text, hasta 160 bytes de UTF-8, sin salto de línea.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area", "level", "text"],
+      "properties": {
+        "area": {
+          "description": "What the line is about, one lowercase word such as juego, guardado or lvgl.",
+          "type": "string",
+          "maxLength": 15
+        },
+        "level": {
+          "description": "info, warn or error.",
+          "enum": ["info", "warn", "error"]
+        },
+        "text": {
+          "description": "The line, in Spanish, up to 160 bytes.",
+          "type": "string",
+          "maxLength": 160
+        }
+      }
+    },
+    "ev_change": {
+      "title": "change",
+      "description": "A group of dial turns on a counter.",
+      "$comment": "Un grupo de giros. o, quien lo hace: en un contador por rival (p es la víctima), siempre; en uno atribuible (historial 4), si lo hay, con by si se dedujo del turno.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "c", "d", "v", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: change.",
+          "const": "change"
+        },
+        "p": {
+          "description": "Player whose counter changes.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Counter that changes.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Who makes the change; in a per-opponent counter, the box.",
+          "$ref": "#/$defs/player"
+        },
+        "by": {
+          "description": "Set to turn when o was deduced from the turn; absent if it was chosen.",
+          "$ref": "#/$defs/by"
+        },
+        "d": {
+          "description": "Change of the value.",
+          "$ref": "#/$defs/delta"
+        },
+        "v": {
+          "description": "Value after the change.",
+          "$ref": "#/$defs/value"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [
+        { "e": "change", "p": 0, "c": 0, "o": 1, "by": "turn", "d": -5, "v": 35, "t": 30, "n": 1 }
+      ]
+    },
+    "ev_effect": {
+      "title": "effect",
+      "description": "What the change before it does to another counter of the same player.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "c", "d", "v", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: effect.",
+          "const": "effect"
+        },
+        "p": {
+          "description": "Player whose other counter changes.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Counter that changes as an effect.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Who makes the change, as in the change before.",
+          "$ref": "#/$defs/player"
+        },
+        "by": {
+          "description": "Set to turn when o was deduced from the turn.",
+          "$ref": "#/$defs/by"
+        },
+        "d": {
+          "description": "Change of the value.",
+          "$ref": "#/$defs/delta"
+        },
+        "v": {
+          "description": "Value after the change.",
+          "$ref": "#/$defs/value"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "effect", "p": 0, "c": 0, "o": 2, "d": -3, "v": 32, "t": 90, "n": 2 }]
+    },
+    "ev_first": {
+      "title": "first",
+      "description": "Who starts: the turn wheel.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "t", "n"],
+      "properties": {
+        "e": {
+          "description": "Event type: first.",
+          "const": "first"
+        },
+        "p": {
+          "description": "Player who starts.",
+          "$ref": "#/$defs/player"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "first", "p": 1, "t": 0, "n": 1 }]
+    },
+    "ev_turn": {
+      "title": "turn",
+      "description": "Pass: the next player takes the turn.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "dur", "t", "n"],
+      "properties": {
+        "e": {
+          "description": "Event type: turn.",
+          "const": "turn"
+        },
+        "p": {
+          "description": "Player who plays now.",
+          "$ref": "#/$defs/player"
+        },
+        "dur": {
+          "description": "Seconds the previous turn lasted.",
+          "$ref": "#/$defs/seconds"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "turn", "p": 2, "dur": 60, "t": 60, "n": 2 }]
+    },
+    "ev_out": {
+      "title": "out",
+      "description": "A player falls.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: out.",
+          "const": "out"
+        },
+        "p": {
+          "description": "Player who falls.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Counter that knocked the player out.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Who knocked the player out, if anyone.",
+          "$ref": "#/$defs/player"
+        },
+        "by": {
+          "description": "Set to turn when o was deduced from the turn.",
+          "$ref": "#/$defs/by"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "out", "p": 3, "c": 0, "o": 2, "by": "turn", "t": 100, "n": 2 }]
+    },
+    "ev_back": {
+      "title": "back",
+      "description": "A player is back in the game.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: back.",
+          "const": "back"
+        },
+        "p": {
+          "description": "Player back in the game.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Counter that brought the player back.",
+          "$ref": "#/$defs/counter"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "back", "p": 3, "c": 0, "t": 105, "n": 2 }]
+    },
+    "ev_end": {
+      "title": "end",
+      "description": "The end of the game: a player wins, it is a draw, or the only player loses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "result", "cause", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: end.",
+          "const": "end"
+        },
+        "result": {
+          "description": "win, draw, or loss (one player).",
+          "enum": ["win", "draw", "loss"]
+        },
+        "p": {
+          "description": "The winner, or the only player with loss; not with draw.",
+          "$ref": "#/$defs/player"
+        },
+        "cause": {
+          "description": "Why the game ended.",
+          "$ref": "#/$defs/cause"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "if": { "properties": { "result": { "enum": ["win", "loss"] } } },
+      "then": { "required": ["p"] },
+      "else": { "not": { "required": ["p"] } },
+      "examples": [
+        { "e": "end", "result": "win", "p": 1, "cause": "last_standing", "t": 300, "n": 9 }
+      ]
+    },
+    "ev_reopen": {
+      "title": "reopen",
+      "description": "Fix on the end screen: the game goes on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: reopen.",
+          "const": "reopen"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "reopen", "t": 310, "n": 9 }]
+    },
+    "ev_restore": {
+      "title": "restore",
+      "description": "The game goes on after a restart.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: restore.",
+          "const": "restore"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "restore", "t": 320, "n": 9 }]
+    },
+    "ev_fix": {
+      "title": "fix",
+      "description": "On resume, a box held a value that was not valid.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "c", "v", "t"],
+      "properties": {
+        "e": {
+          "description": "Event type: fix.",
+          "const": "fix"
+        },
+        "p": {
+          "description": "Player whose counter is fixed.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Counter that is fixed.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Opponent box that is fixed, in a per-opponent counter.",
+          "$ref": "#/$defs/player"
+        },
+        "v": {
+          "description": "The value it has now.",
+          "$ref": "#/$defs/value"
+        },
+        "t": {
+          "description": "Seconds into the game when it happened.",
+          "$ref": "#/$defs/seconds"
+        },
+        "n": {
+          "description": "Turn in progress when it happened.",
+          "$ref": "#/$defs/turn_n"
+        }
+      },
+      "examples": [{ "e": "fix", "p": 0, "c": 0, "v": 40, "t": 0 }]
+    },
+    "ev_marker": {
+      "title": "marker",
+      "description": "A marker changes. Its three forms are a mark, a state and a flag.",
+      "$comment": "Paso 71: un marcador cambia. Una marca (holder): p, el dueño nuevo (sin p, nadie) y from, el de antes (sin from, nadie), al menos uno; un estado (state): v, el índice del valor nuevo (sin v, se ha quitado); un sí/no (flag): p, el que cambia, y v, 1 si ahora lo tiene y 0 si no. Lo que suma una marca va detrás, en sus change, con el mismo t.",
+      "oneOf": [
+        {
+          "description": "A mark (holder) passes from one player to another.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["e", "m", "t"],
+          "anyOf": [{ "required": ["p"] }, { "required": ["from"] }],
+          "properties": {
+            "e": {
+              "description": "Event type: marker.",
+              "const": "marker"
+            },
+            "m": {
+              "description": "Marker that changes.",
+              "$ref": "#/$defs/marker"
+            },
+            "p": {
+              "description": "New holder; absent means nobody.",
+              "$ref": "#/$defs/player"
+            },
+            "from": {
+              "description": "Previous holder; absent means nobody.",
+              "$ref": "#/$defs/player"
+            },
+            "t": {
+              "description": "Seconds into the game when it happened.",
+              "$ref": "#/$defs/seconds"
+            },
+            "n": {
+              "description": "Turn in progress when it happened.",
+              "$ref": "#/$defs/turn_n"
+            }
+          }
+        },
+        {
+          "description": "A state (state) takes another value.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["e", "m", "t"],
+          "properties": {
+            "e": {
+              "description": "Event type: marker.",
+              "const": "marker"
+            },
+            "m": {
+              "description": "Marker that changes.",
+              "$ref": "#/$defs/marker"
+            },
+            "v": {
+              "description": "Index of the new value; absent if it was removed.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "t": {
+              "description": "Seconds into the game when it happened.",
+              "$ref": "#/$defs/seconds"
+            },
+            "n": {
+              "description": "Turn in progress when it happened.",
+              "$ref": "#/$defs/turn_n"
+            }
+          }
+        },
+        {
+          "description": "A flag (flag) is set or cleared for a player.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["e", "m", "p", "v", "t"],
+          "properties": {
+            "e": {
+              "description": "Event type: marker.",
+              "const": "marker"
+            },
+            "m": {
+              "description": "Marker that changes.",
+              "$ref": "#/$defs/marker"
+            },
+            "p": {
+              "description": "Player whose flag changes.",
+              "$ref": "#/$defs/player"
+            },
+            "v": {
+              "description": "1 if the player has it now, 0 if not.",
+              "enum": [0, 1]
+            },
+            "t": {
+              "description": "Seconds into the game when it happened.",
+              "$ref": "#/$defs/seconds"
+            },
+            "n": {
+              "description": "Turn in progress when it happened.",
+              "$ref": "#/$defs/turn_n"
+            }
+          }
+        }
+      ],
+      "examples": [
+        { "e": "marker", "m": 0, "p": 2, "t": 110, "n": 2 },
+        { "e": "marker", "m": 2, "v": 0, "t": 120, "n": 2 },
+        { "e": "marker", "m": 3, "p": 2, "v": 1, "t": 5, "n": 2 }
+      ]
+    },
+    "state": {
+      "title": "state",
+      "description": "The whole game: the result of live.start, and a live event when everything changes at once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "e", "game", "name", "hash", "turns", "players", "names", "colors", "counters", "values",
+        "out", "turn", "end", "t", "screen", "sel"
+      ],
+      "properties": {
+        "e": {
+          "description": "Event type: state.",
+          "const": "state"
+        },
+        "game": {
+          "description": "Id of the game being played.",
+          "$ref": "#/$defs/game_id"
+        },
+        "name": {
+          "description": "Name of the game.",
+          "$ref": "#/$defs/game_name"
+        },
+        "hash": {
+          "description": "Hash of the game file.",
+          "$ref": "#/$defs/hex8"
+        },
+        "turns": {
+          "description": "Whether turns are on.",
+          "type": "boolean"
+        },
+        "players": {
+          "description": "Number of players.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "names": {
+          "description": "Name of each player; empty for no name.",
+          "$ref": "#/$defs/players_of",
+          "items": { "$ref": "#/$defs/player_name" }
+        },
+        "colors": {
+          "description": "Colour of each player.",
+          "$ref": "#/$defs/players_of",
+          "items": { "$ref": "#/$defs/color" }
+        },
+        "counters": {
+          "description": "The counters of the game, in order.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "title": "state.counters",
+            "description": "One counter of the game.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id", "name", "table_label", "icon", "tone", "enabled", "per_opponent",
+              "attributable"
+            ],
+            "properties": {
+              "id": {
+                "description": "Id of the counter.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the counter.",
+                "type": "string"
+              },
+              "table_label": {
+                "description": "Label shown on the table views.",
+                "type": "string"
+              },
+              "icon": {
+                "description": "Icon of the counter.",
+                "$ref": "#/$defs/icon"
+              },
+              "tone": {
+                "description": "Tone of the counter.",
+                "$ref": "#/$defs/tone"
+              },
+              "enabled": {
+                "description": "Whether it is in play now; it can change during the game.",
+                "$comment": "Si se juega con él ahora (paso 72: puede cambiar a mitad de partida).",
+                "type": "boolean"
+              },
+              "per_opponent": {
+                "description": "Whether it has one box per opponent.",
+                "type": "boolean"
+              },
+              "attributable": {
+                "description": "Whether a change can record who makes it.",
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "values": {
+          "description": "values[p][c]: an integer, or a list with one value per player in a per-opponent counter.",
+          "$ref": "#/$defs/players_of",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "oneOf": [
+                { "$ref": "#/$defs/value" },
+                { "$ref": "#/$defs/players_of", "items": { "$ref": "#/$defs/value" } }
+              ]
+            }
+          }
+        },
+        "out": {
+          "description": "Players that are out.",
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/player" }
+        },
+        "turn": {
+          "description": "The turn in progress, or null without turns.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["p", "n", "t"],
+              "properties": {
+                "p": {
+                  "description": "Player who plays.",
+                  "$ref": "#/$defs/player"
+                },
+                "n": {
+                  "description": "Turn number.",
+                  "$ref": "#/$defs/turn_n"
+                },
+                "t": {
+                  "description": "Second at which the turn began.",
+                  "$comment": "El segundo en que empezó el turno (directo 2).",
+                  "$ref": "#/$defs/seconds"
+                }
+              }
+            }
+          ]
+        },
+        "end": {
+          "description": "Result on the end screen, as in the end event without t or n; null otherwise.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["result", "cause"],
+              "properties": {
+                "result": {
+                  "description": "win, draw, or loss (one player).",
+                  "enum": ["win", "draw", "loss"]
+                },
+                "p": {
+                  "description": "The winner, or the only player with loss; not with draw.",
+                  "$ref": "#/$defs/player"
+                },
+                "cause": {
+                  "description": "Why the game ended.",
+                  "$ref": "#/$defs/cause"
+                }
+              },
+              "if": { "properties": { "result": { "enum": ["win", "loss"] } } },
+              "then": { "required": ["p"] },
+              "else": { "not": { "required": ["p"] } }
+            }
+          ]
+        },
+        "t": {
+          "description": "The game clock now, in seconds.",
+          "$ref": "#/$defs/seconds"
+        },
+        "screen": {
+          "description": "Screen the board is on.",
+          "$ref": "#/$defs/screen"
+        },
+        "sel": {
+          "description": "What the dial has selected.",
+          "$ref": "#/$defs/sel"
+        },
+        "markers": {
+          "description": "Only in a game with markers: their definitions, in order.",
+          "$comment": "Paso 71, solo en un juego con marcadores: sus definiciones, en su orden (el m de los eventos), y enabled, si se juega con él ahora (paso 72: puede cambiar a mitad de partida).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "title": "state.markers",
+            "description": "One marker of the game.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "name", "enabled"],
+            "properties": {
+              "id": {
+                "description": "Id of the marker.",
+                "$ref": "#/$defs/game_id"
+              },
+              "type": {
+                "description": "Kind of marker.",
+                "$ref": "#/$defs/marker_type"
+              },
+              "name": {
+                "description": "Name of the marker.",
+                "type": "string"
+              },
+              "icon": {
+                "description": "Icon of the marker; not with state.",
+                "$ref": "#/$defs/icon"
+              },
+              "tone": {
+                "description": "Tone of the marker; not with state.",
+                "$ref": "#/$defs/tone"
+              },
+              "values": {
+                "description": "Values of a state marker; only with state.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4,
+                "items": {
+                  "description": "One value of a state marker.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "icon", "tone"],
+                  "properties": {
+                    "name": {
+                      "description": "Name of the value.",
+                      "type": "string"
+                    },
+                    "icon": {
+                      "description": "Icon of the value.",
+                      "$ref": "#/$defs/icon"
+                    },
+                    "tone": {
+                      "description": "Tone of the value.",
+                      "$ref": "#/$defs/tone"
+                    }
+                  }
+                }
+              },
+              "adds": {
+                "description": "What a holder adds to its owner in a counter.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["counter", "value"],
+                "properties": {
+                  "counter": {
+                    "description": "Id of the counter that receives the points.",
+                    "$ref": "#/$defs/game_id"
+                  },
+                  "value": {
+                    "description": "Points the marker adds.",
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "enabled": {
+                "description": "Whether it is in play now; it can change during the game.",
+                "type": "boolean"
+              }
+            },
+            "if": { "properties": { "type": { "const": "state" } } },
+            "then": {
+              "required": ["values"],
+              "not": {
+                "anyOf": [{ "required": ["icon"] }, { "required": ["tone"] }]
+              }
+            },
+            "else": { "required": ["icon", "tone"], "not": { "required": ["values"] } }
+          }
+        },
+        "marks": {
+          "description": "State of the markers now; with markers.",
+          "$ref": "#/$defs/marks"
+        },
+        "order": {
+          "description": "Common order of counters and markers, as ids; only if the game has one.",
+          "$comment": "Paso 71: el orden común de contadores y marcadores (el order del juego, sus ids), solo si el juego lo tiene.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/game_id" }
+        }
+      },
+      "allOf": [
+        { "if": { "required": ["markers"] }, "then": { "required": ["marks"] } },
+        { "if": { "required": ["marks"] }, "then": { "required": ["markers"] } }
+      ],
+      "examples": [
+        {
+          "e": "state",
+          "game": "magic",
+          "name": "MAGIC",
+          "hash": "53768105",
+          "turns": true,
+          "players": 4,
+          "names": ["", "", "", ""],
+          "colors": [0, 1, 2, 3],
+          "counters": [
+            {
+              "id": "life",
+              "name": "VIDAS",
+              "table_label": "VIDAS",
+              "icon": "heart",
+              "tone": "neutral",
+              "enabled": true,
+              "per_opponent": false,
+              "attributable": true
+            },
+            {
+              "id": "poison",
+              "name": "VENENO",
+              "table_label": "VENENO",
+              "icon": "drop",
+              "tone": "poison",
+              "enabled": true,
+              "per_opponent": false,
+              "attributable": true
+            },
+            {
+              "id": "tax",
+              "name": "IMPUESTO",
+              "table_label": "IMPUESTO",
+              "icon": "pip",
+              "tone": "tax",
+              "enabled": true,
+              "per_opponent": false,
+              "attributable": false
+            },
+            {
+              "id": "commander",
+              "name": "COMANDANTE",
+              "table_label": "CMDR",
+              "icon": "crown",
+              "tone": "commander",
+              "enabled": true,
+              "per_opponent": true,
+              "attributable": false
+            }
+          ],
+          "values": [
+            [40, 0, 0, [0, 0, 0, 0]],
+            [40, 0, 0, [0, 0, 0, 0]],
+            [40, 0, 0, [0, 0, 0, 0]],
+            [40, 0, 0, [0, 0, 0, 0]]
+          ],
+          "out": [],
+          "turn": { "p": 0, "n": 1, "t": 0 },
+          "end": null,
+          "t": 0,
+          "screen": "game",
+          "sel": { "p": 0, "c": 0, "o": null },
+          "markers": [
+            {
+              "id": "monarch",
+              "type": "holder",
+              "name": "MONARCA",
+              "icon": "star",
+              "tone": "gold",
+              "enabled": false
+            },
+            {
+              "id": "initiative",
+              "type": "holder",
+              "name": "INICIATIVA",
+              "icon": "tower",
+              "tone": "sand",
+              "enabled": false
+            },
+            {
+              "id": "daynight",
+              "type": "state",
+              "name": "DIA Y NOCHE",
+              "values": [
+                { "name": "DIA", "icon": "sun", "tone": "gold" },
+                { "name": "NOCHE", "icon": "moon", "tone": "lilac" }
+              ],
+              "enabled": false
+            },
+            {
+              "id": "blessing",
+              "type": "flag",
+              "name": "BENDICION",
+              "icon": "gem",
+              "tone": "mint",
+              "enabled": false
+            }
+          ],
+          "marks": [null, null, null, []]
+        }
+      ]
+    },
+    "sel": {
+      "description": "What the dial has selected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p", "c", "o"],
+      "properties": {
+        "p": {
+          "description": "Selected player.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Selected counter.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Selected opponent box, or null.",
+          "oneOf": [{ "$ref": "#/$defs/player" }, { "type": "null" }]
+        },
+        "by": {
+          "description": "Set to turn when o was deduced from the turn.",
+          "$ref": "#/$defs/by"
+        }
+      }
+    },
+    "by": {
+      "description": "Set to turn when o was deduced from the turn (the player who plays); absent if it was chosen.",
+      "$comment": "Historial 4 y directo 3: el o se ha deducido del turno (el que juega); sin by, se eligió.",
+      "const": "turn"
+    },
+    "ev_sel": {
+      "title": "sel",
+      "description": "The dial moves to another player or counter.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p", "c", "o"],
+      "properties": {
+        "e": {
+          "description": "Event type: sel.",
+          "const": "sel"
+        },
+        "p": {
+          "description": "Selected player.",
+          "$ref": "#/$defs/player"
+        },
+        "c": {
+          "description": "Selected counter.",
+          "$ref": "#/$defs/counter"
+        },
+        "o": {
+          "description": "Selected opponent box, or null.",
+          "oneOf": [{ "$ref": "#/$defs/player" }, { "type": "null" }]
+        },
+        "by": {
+          "description": "Set to turn when o was deduced from the turn.",
+          "$ref": "#/$defs/by"
+        }
+      },
+      "examples": [{ "e": "sel", "p": 1, "c": 0, "o": null }]
+    },
+    "ev_screen": {
+      "title": "screen",
+      "description": "The board changes screen.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "screen"],
+      "properties": {
+        "e": {
+          "description": "Event type: screen.",
+          "const": "screen"
+        },
+        "screen": {
+          "description": "The new screen.",
+          "$ref": "#/$defs/screen"
+        }
+      },
+      "examples": [{ "e": "screen", "screen": "pause" }]
+    },
+    "ev_dice": {
+      "title": "dice",
+      "description": "A roll of one to four dice.",
+      "$comment": "Una tirada de uno a cuatro dados (paso 74.8). v es el total (de 1 a 80: 4 D20) y, con dos o más dados, rolls lleva el valor de cada uno.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "sides", "v"],
+      "properties": {
+        "e": {
+          "description": "Event type: dice.",
+          "const": "dice"
+        },
+        "sides": {
+          "description": "Sides of each die.",
+          "enum": [4, 6, 8, 10, 12, 20]
+        },
+        "v": {
+          "description": "Total of the roll, from 1 to 80.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 80
+        },
+        "rolls": {
+          "description": "Value of each die; only with two or more.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "integer", "minimum": 1, "maximum": 20 }
+        }
+      },
+      "examples": [
+        { "e": "dice", "sides": 20, "v": 14 },
+        { "e": "dice", "sides": 6, "v": 12, "rolls": [4, 6, 2] }
+      ]
+    },
+    "ev_coin": {
+      "title": "coin",
+      "description": "A coin toss.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "v"],
+      "properties": {
+        "e": {
+          "description": "Event type: coin.",
+          "const": "coin"
+        },
+        "v": {
+          "description": "heads or tails.",
+          "enum": ["heads", "tails"]
+        }
+      },
+      "examples": [{ "e": "coin", "v": "heads" }]
+    },
+    "ev_pick": {
+      "title": "pick",
+      "description": "The starting-player wheel picks someone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "p"],
+      "properties": {
+        "e": {
+          "description": "Event type: pick.",
+          "const": "pick"
+        },
+        "p": {
+          "description": "Player picked.",
+          "$ref": "#/$defs/player"
+        }
+      },
+      "examples": [{ "e": "pick", "p": 2 }]
+    },
+    "history_line": {
+      "description": "A line of a history file: the header, an event of the game or the close.",
+      "$comment": "Una línea de un fichero del historial (formato 4): la cabecera, un evento de la partida o el cierre.",
+      "oneOf": [
+        { "$ref": "#/$defs/history_header" },
+        { "$ref": "#/$defs/game_event" },
+        { "$ref": "#/$defs/history_close" }
+      ]
+    },
+    "history_header": {
+      "title": "Header",
+      "description": "First line of a history file: how the game started.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orbe", "format", "n", "uid", "game", "version", "hash", "name", "players", "view", "turns",
+        "counters", "enabled", "per_opponent", "initial", "primary", "colors", "names"
+      ],
+      "properties": {
+        "orbe": {
+          "description": "File type: history.",
+          "const": "history"
+        },
+        "format": {
+          "description": "Version of the history format: 4.",
+          "const": 4
+        },
+        "n": {
+          "description": "Number of the game.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "uid": {
+          "description": "Identifier of the game, unique to each board.",
+          "$ref": "#/$defs/hex8"
+        },
+        "game": {
+          "description": "Id of the game that was played.",
+          "$ref": "#/$defs/game_id"
+        },
+        "version": {
+          "description": "Version of the game definition.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "hash": {
+          "description": "Hash of the game file when it started.",
+          "$ref": "#/$defs/hex8"
+        },
+        "name": {
+          "description": "Name of the game.",
+          "$ref": "#/$defs/game_name"
+        },
+        "players": {
+          "description": "Number of players.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "view": {
+          "description": "Game view in use, from 0 to 6 (6 is the one-player view).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "turns": {
+          "description": "Whether turns were on.",
+          "type": "boolean"
+        },
+        "counters": {
+          "description": "Ids of the counters, in order (the c of the events).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "type": "string" }
+        },
+        "enabled": {
+          "description": "Which counters were on at the start. They can change during the game.",
+          "$comment": "Cuáles están activos al empezar la partida (paso 72: no filtran ni validan eventos ni marks; pueden cambiar a mitad de partida).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "type": "boolean" }
+        },
+        "per_opponent": {
+          "description": "Which counters are per opponent. In them o is the box; in the others, who makes the change.",
+          "$comment": "Historial 4: cuáles van por rival. En ellos, el o de un evento es la casilla; en los demás, quien lo hace.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "type": "boolean" }
+        },
+        "initial": {
+          "description": "Starting value of each counter.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/value" }
+        },
+        "primary": {
+          "description": "The main counter.",
+          "$ref": "#/$defs/counter"
+        },
+        "colors": {
+          "description": "Colour of each player.",
+          "$ref": "#/$defs/players_of",
+          "items": { "$ref": "#/$defs/color" }
+        },
+        "names": {
+          "description": "Name of each player; empty for no name.",
+          "$ref": "#/$defs/players_of",
+          "items": { "$ref": "#/$defs/player_name" }
+        },
+        "markers": {
+          "description": "Only in a game with markers: all their ids, in order (the m of the events).",
+          "$comment": "Paso 71, solo en un juego con marcadores: todos sus ids, en su orden (el m de los eventos).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/game_id" }
+        },
+        "marker_types": {
+          "description": "Kind of each marker.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/marker_type" }
+        },
+        "marker_enabled": {
+          "description": "Which markers were on at the start. They can change during the game.",
+          "$comment": "Paso 71: cuáles se juegan al empezar la partida (paso 72: no filtran ni validan eventos ni marks; pueden cambiar a mitad de partida).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "boolean" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["markers"] },
+          "then": { "required": ["marker_types", "marker_enabled"] }
+        },
+        { "if": { "required": ["marker_types"] }, "then": { "required": ["markers"] } },
+        { "if": { "required": ["marker_enabled"] }, "then": { "required": ["markers"] } }
+      ],
+      "examples": [
+        {
+          "orbe": "history",
+          "format": 4,
+          "n": 1,
+          "uid": "1a2b3c4d",
+          "game": "magic",
+          "version": 7,
+          "hash": "53768105",
+          "name": "MAGIC",
+          "players": 4,
+          "view": 0,
+          "turns": true,
+          "counters": ["life", "poison", "tax", "commander"],
+          "enabled": [true, true, false, true],
+          "per_opponent": [false, false, false, true],
+          "initial": [40, 0, 0, 0],
+          "primary": 0,
+          "colors": [0, 1, 2, 3],
+          "names": ["ANA", "", "LUIS", ""],
+          "markers": ["monarch", "initiative", "daynight", "blessing"],
+          "marker_types": ["holder", "holder", "state", "flag"],
+          "marker_enabled": [true, false, true, false]
+        }
+      ]
+    },
+    "history_close": {
+      "title": "Close",
+      "description": "Last line of a finished or abandoned game: how it ended.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "status", "result", "out", "turns", "dur", "final"],
+      "properties": {
+        "e": {
+          "description": "Event type: close.",
+          "const": "close"
+        },
+        "status": {
+          "description": "finished or unfinished.",
+          "enum": ["finished", "unfinished"]
+        },
+        "result": {
+          "description": "How the game ended.",
+          "$ref": "#/$defs/result"
+        },
+        "p": {
+          "description": "The winner; only with win.",
+          "$ref": "#/$defs/player"
+        },
+        "cause": {
+          "description": "Why the game ended.",
+          "$ref": "#/$defs/cause"
+        },
+        "out": {
+          "description": "Players that were out, in order.",
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/player" }
+        },
+        "first": {
+          "description": "Player who started, if there were turns.",
+          "$ref": "#/$defs/player"
+        },
+        "turns": {
+          "description": "Turns played.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "dur": {
+          "description": "Duration of the game, in seconds.",
+          "$ref": "#/$defs/seconds"
+        },
+        "final": {
+          "description": "Final value of each counter, per player.",
+          "$ref": "#/$defs/players_of",
+          "items": { "$ref": "#/$defs/value" }
+        },
+        "marks": {
+          "description": "How the markers ended; only if the header has markers.",
+          "$comment": "Paso 71: cómo acabaron los marcadores (solo si la cabecera lleva markers).",
+          "$ref": "#/$defs/marks"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "result": { "enum": ["win", "loss"] } } },
+          "then": { "required": ["p", "cause"] }
+        },
+        {
+          "if": { "properties": { "result": { "const": "draw" } } },
+          "then": { "required": ["cause"], "not": { "required": ["p"] } }
+        },
+        {
+          "if": { "properties": { "result": { "const": "ongoing" } } },
+          "then": {
+            "allOf": [{ "not": { "required": ["p"] } }, { "not": { "required": ["cause"] } }]
+          }
+        }
+      ],
+      "examples": [
+        {
+          "e": "close",
+          "status": "unfinished",
+          "result": "ongoing",
+          "out": [3],
+          "first": 1,
+          "turns": 2,
+          "dur": 130,
+          "final": [32, 40, 40, 0],
+          "marks": [2, null, 0, []]
+        }
+      ]
+    }
+  }
+}

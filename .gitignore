@@ -1,0 +1,31 @@
+# Compilación (Arduino IDE / arduino-cli)
+build/
+*.elf
+*.map
+*.hex
+*.o
+*.a
+
+# Binarios y volcados de flash (p. ej. copia del firmware de fábrica)
+*.bin
+backups/
+# Salvo los vectores de prueba del protocolo (pocos bytes; los compara la web)
+!protocolo/datos/*.bin
+
+# Configuración local de Arduino CLI / IDE
+sketch.yaml.local
+.arduino/
+
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Python (cachés de los scripts de herramientas/)
+__pycache__/
+*.pyc

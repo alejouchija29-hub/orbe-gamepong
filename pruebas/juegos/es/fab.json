@@ -1,0 +1,29 @@
+{
+  "format": 8,
+  "game": "fab",
+  "version": 3,
+  "name": "FAB",
+  "players": { "min": 2, "max": 4, "default": 2 },
+  "end": { "lose": "any_counter_lethal", "finish": "one_left_standing" },
+  "counters": [
+    {
+      "id": "life",
+      "primary": true,
+      "name": "VIDAS",
+      "name_one": "VIDA",
+      "table_label": "VIDAS",
+      "icon": "heart",
+      "tone": "neutral",
+      "range": { "min": 0, "max": 99 },
+      "start": 40,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains",
+      "setting": { "type": "start", "min": 1, "max": 99, "step": 1, "default": 40 }
+    }
+  ],
+  "presets": {
+    "adult_hero": { "name": "ADULTO", "players": 2, "life": 40 },
+    "young_hero": { "name": "JOVEN", "players": 2, "life": 20 }
+  }
+}

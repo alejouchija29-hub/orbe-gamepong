@@ -1,0 +1,28 @@
+{
+  "format": 8,
+  "game": "riftbound",
+  "version": 2,
+  "name": "RIFTBOUND",
+  "players": { "min": 2, "max": 4, "default": 2 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing",
+    "win": "any_counter_winning"
+  },
+  "counters": [
+    {
+      "id": "points",
+      "primary": true,
+      "name": "PUNTOS",
+      "name_one": "PUNTO",
+      "table_label": "PUNTOS",
+      "icon": "bolt",
+      "tone": "magenta",
+      "range": { "min": 0, "max": 12 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "winning": { "when": "at_or_above", "value": 8 },
+      "gauge": "fills"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{"orbe":"history","format":4,"n":1,"uid":"1a2b3c4d","game":"magic","version":7,"hash":"53768105","name":"MAGIC","players":4,"view":0,"turns":true,"counters":["life","poison","tax","commander"],"enabled":[true,true,false,true],"per_opponent":[false,false,false,true],"initial":[40,0,0,0],"primary":0,"colors":[0,1,2,3],"names":["ANA","","LUIS",""],"markers":["monarch","initiative","daynight","blessing"],"marker_types":["holder","holder","state","flag"],"marker_enabled":[true,false,true,false]}
+{"e":"first","p":1,"t":0,"n":1}
+{"e":"change","p":0,"c":0,"o":1,"by":"turn","d":-5,"v":35,"t":30,"n":1}
+{"e":"turn","p":2,"dur":60,"t":60,"n":2}
+{"e":"change","p":0,"c":3,"o":2,"d":3,"v":3,"t":90,"n":2}
+{"e":"effect","p":0,"c":0,"o":2,"d":-3,"v":32,"t":90,"n":2}
+{"e":"change","p":3,"c":0,"o":2,"by":"turn","d":-40,"v":0,"t":100,"n":2}
+{"e":"out","p":3,"c":0,"o":2,"by":"turn","t":100,"n":2}
+{"e":"marker","m":0,"p":2,"t":110,"n":2}
+{"e":"marker","m":2,"v":0,"t":120,"n":2}
+{"e":"close","status":"unfinished","result":"ongoing","out":[3],"first":1,"turns":2,"dur":130,"final":[32,40,40,0],"marks":[2,null,0,[]]}

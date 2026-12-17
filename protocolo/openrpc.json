@@ -1,0 +1,1116 @@
+{
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "Orbe",
+    "version": "3",
+    "description": "USB serial port (CDC): one JSON message per line, up to 512 bytes.\nJSON-RPC 2.0, without batches.",
+    "license": { "name": "GPL-3.0-or-later", "url": "https://www.gnu.org/licenses/gpl-3.0.html" }
+  },
+  "methods": [
+    {
+      "name": "orbe.version",
+      "summary": "Returns the firmware version and the versions of its formats.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/orbe.version/result" }
+      },
+      "examples": [
+        {
+          "name": "version",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "version": "0.78.0",
+              "protocol": 3,
+              "format": 9,
+              "history": 4,
+              "live": 4,
+              "board": "s3-knob-lcd-1.8",
+              "ble": true,
+              "print": true,
+              "fields": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "games.list",
+      "summary": "Lists the games on the board and which one is active.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/games.list/result" }
+      },
+      "examples": [
+        {
+          "name": "games",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "max": 8,
+              "active": "magic",
+              "game_on": false,
+              "games": [
+                { "id": "magic", "size": 2091, "hash": "53768105", "valid": true, "name": "MAGIC" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "games.send",
+      "summary": "Starts sending a game: its size and CRC32.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "size",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.send/params/properties/size" }
+        },
+        {
+          "name": "crc",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.send/params/properties/crc" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/games.send/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/Memory" },
+        { "$ref": "#/components/errors/TooBig" }
+      ],
+      "examples": [
+        {
+          "name": "send",
+          "params": [{ "name": "size", "value": 501 }, { "name": "crc", "value": "8bbd94f9" }],
+          "result": { "name": "result", "value": { "received": 0 } }
+        }
+      ]
+    },
+    {
+      "name": "games.chunk",
+      "summary": "Sends one piece of the game; the last piece completes it.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "offset",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.chunk/params/properties/offset" }
+        },
+        {
+          "name": "data",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.chunk/params/properties/data" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/games.chunk/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/Crc" },
+        { "$ref": "#/components/errors/Invalid" },
+        { "$ref": "#/components/errors/Full" },
+        { "$ref": "#/components/errors/Flash" },
+        { "$ref": "#/components/errors/Offset" }
+      ],
+      "examples": [
+        {
+          "name": "chunk",
+          "params": [
+            { "name": "offset", "value": 0 },
+            {
+              "name": "data",
+              "value": "{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_one\":\"PREMI"
+            }
+          ],
+          "result": { "name": "result", "value": { "received": 267 } }
+        },
+        {
+          "name": "last chunk",
+          "params": [
+            { "name": "offset", "value": 267 },
+            {
+              "name": "data",
+              "value": "O\",\"table_label\":\"PREMIOS\",\"icon\":\"gem\",\"tone\":\"sky\",\"range\":{\"min\":0,\"max\":6},\"start\":6,\"wheel\":{\"step\":1},\"winning\":{\"when\":\"at_or_below\",\"value\":0},\"gauge\":\"drains\",\"setting\":{\"type\":\"start\",\"min\":1,\"max\":6,\"step\":1,\"default\":6}}]}"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": { "result": "new", "id": "premios", "hash": "77cd97a4" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "games.delete",
+      "summary": "Deletes a game from the board.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.delete/params/properties/id" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/games.delete/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/NotFound" },
+        { "$ref": "#/components/errors/Flash" }
+      ],
+      "examples": [
+        {
+          "name": "delete",
+          "params": [{ "name": "id", "value": "premios" }],
+          "result": { "name": "result", "value": {} }
+        }
+      ]
+    },
+    {
+      "name": "games.read",
+      "summary": "Reads a piece of the JSON of a game on the board, valid or not.",
+      "description": "A piece never splits a character, so it can be shorter than 256 bytes. Read from offset 0 until end is true.",
+      "x-since": "0.76.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.read/params/properties/id" }
+        },
+        {
+          "name": "offset",
+          "schema": { "$ref": "esquema.json#/$defs/methods/games.read/params/properties/offset" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/games.read/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/NotFound" },
+        { "$ref": "#/components/errors/Offset" },
+        { "$ref": "#/components/errors/Flash" }
+      ],
+      "examples": [
+        {
+          "name": "read",
+          "params": [{ "name": "id", "value": "premios" }],
+          "result": {
+            "name": "result",
+            "value": { "size": 501, "data": "{\"format\":8,\"game\":\"premios\",\"version\":1,\"name\":\"PREMIOS\",\"players\":{\"min\":2,\"max\":4,\"default\":2},\"end\":{\"lose\":\"any_counter_lethal\",\"finish\":\"one_left_standing\",\"win\":\"any_counter_winning\"},\"counters\":[{\"id\":\"prizes\",\"primary\":true,\"name\":\"PREMIOS\",\"name_", "end": false }
+          }
+        }
+      ]
+    },
+    {
+      "name": "history.list",
+      "summary": "Lists the saved games of the history.",
+      "description": "Answers Busy while the board builds the list.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/history.list/result" }
+      },
+      "errors": [{ "$ref": "#/components/errors/Busy" }],
+      "examples": [
+        {
+          "name": "list",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "max": 20,
+              "active": null,
+              "games": [
+                {
+                  "n": 1,
+                  "uid": "1a2b3c4d",
+                  "game": "magic",
+                  "hash": "53768105",
+                  "size": 1108,
+                  "crc": "f6401b63",
+                  "format": 4,
+                  "status": "unfinished",
+                  "dur": 130,
+                  "turns": 2,
+                  "ago": null
+                },
+                {
+                  "n": 2,
+                  "uid": "0badcafe",
+                  "game": "magic",
+                  "hash": "11223344",
+                  "size": 178,
+                  "crc": "260cb2a1",
+                  "format": 3,
+                  "status": "unfinished",
+                  "dur": 0,
+                  "turns": 0,
+                  "ago": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "history.read",
+      "summary": "Reads a piece of a saved game.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "n",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/history.read/params/properties/n" }
+        },
+        {
+          "name": "offset",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/history.read/params/properties/offset" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/history.read/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/NotFound" },
+        { "$ref": "#/components/errors/Offset" }
+      ],
+      "examples": [
+        {
+          "name": "read",
+          "params": [{ "name": "n", "value": 1 }, { "name": "offset", "value": 0 }],
+          "result": {
+            "name": "result",
+            "value": {
+              "size": 1108,
+              "data": "{\"orbe\":\"history\",\"format\":4,\"n\":1,\"uid\":\"1a2b3c4d\",\"game\":\"magic\",\"version\":7,\"hash\":\"53768105\",\"name\":\"MAGIC\",\"players\":4,\"view\":0,\"turns\":true,\"counters\":[\"life\",\"poison\",\"tax\",\"commander\"],\"enabled\":[true,true,false,true],\"per_opponent\":[false,false,fa",
+              "end": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "history.forget",
+      "summary": "Forgets a saved game.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "n",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/history.forget/params/properties/n" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/history.forget/result" }
+      },
+      "errors": [
+        { "$ref": "#/components/errors/InvalidParams" },
+        { "$ref": "#/components/errors/NotFound" },
+        { "$ref": "#/components/errors/Active" }
+      ],
+      "examples": [
+        {
+          "name": "forget",
+          "params": [{ "name": "n", "value": 1 }],
+          "result": { "name": "result", "value": {} }
+        }
+      ]
+    },
+    {
+      "name": "battery.get",
+      "summary": "Returns the state of the battery.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/battery.get/result" }
+      },
+      "examples": [
+        {
+          "name": "battery",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": { "usb": false, "percent": 93, "mv": 4030, "low": false, "critical": false }
+          }
+        }
+      ]
+    },
+    {
+      "name": "names.get",
+      "summary": "Returns the names and colours of the players.",
+      "description": "The colors field is present since 0.75.0.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/names.get/result" }
+      },
+      "examples": [
+        {
+          "name": "names",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "names": ["", "", "LUIS", ""],
+              "recent": ["LUIS", "ANA"],
+              "colors": [0, 1, 2, 3]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "names.set",
+      "summary": "Sets the name of a player.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "p",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/names.set/params/properties/p" }
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/names.set/params/properties/name" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/names.set/result" }
+      },
+      "errors": [{ "$ref": "#/components/errors/InvalidParams" }],
+      "examples": [
+        {
+          "name": "set name",
+          "params": [{ "name": "p", "value": 0 }, { "name": "name", "value": "" }],
+          "result": { "name": "result", "value": {} }
+        }
+      ]
+    },
+    {
+      "name": "colors.set",
+      "summary": "Sets the colour of a player.",
+      "x-since": "0.75.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "p",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/colors.set/params/properties/p" }
+        },
+        {
+          "name": "color",
+          "required": true,
+          "schema": { "$ref": "esquema.json#/$defs/methods/colors.set/params/properties/color" }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/colors.set/result" }
+      },
+      "errors": [{ "$ref": "#/components/errors/InvalidParams" }],
+      "examples": [
+        {
+          "name": "set colour",
+          "params": [{ "name": "p", "value": 0 }, { "name": "color", "value": 5 }],
+          "result": { "name": "result", "value": {} }
+        }
+      ]
+    },
+    {
+      "name": "live.start",
+      "summary": "Starts the live events and returns the whole game.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/live.start/result" }
+      },
+      "errors": [{ "$ref": "#/components/errors/NotFound" }],
+      "examples": [
+        {
+          "name": "start",
+          "params": [],
+          "result": {
+            "name": "result",
+            "value": {
+              "e": "state",
+              "game": "magic",
+              "name": "MAGIC",
+              "hash": "53768105",
+              "turns": true,
+              "players": 4,
+              "names": ["", "", "", ""],
+              "colors": [0, 1, 2, 3],
+              "counters": [
+                {
+                  "id": "life",
+                  "name": "VIDAS",
+                  "table_label": "VIDAS",
+                  "icon": "heart",
+                  "tone": "neutral",
+                  "enabled": true,
+                  "per_opponent": false,
+                  "attributable": true
+                },
+                {
+                  "id": "poison",
+                  "name": "VENENO",
+                  "table_label": "VENENO",
+                  "icon": "drop",
+                  "tone": "poison",
+                  "enabled": true,
+                  "per_opponent": false,
+                  "attributable": true
+                },
+                {
+                  "id": "tax",
+                  "name": "IMPUESTO",
+                  "table_label": "IMPUESTO",
+                  "icon": "pip",
+                  "tone": "tax",
+                  "enabled": true,
+                  "per_opponent": false,
+                  "attributable": false
+                },
+                {
+                  "id": "commander",
+                  "name": "COMANDANTE",
+                  "table_label": "CMDR",
+                  "icon": "crown",
+                  "tone": "commander",
+                  "enabled": true,
+                  "per_opponent": true,
+                  "attributable": false
+                }
+              ],
+              "values": [
+                [37, 0, 0, [0, 0, 0, 0]],
+                [41, 0, 0, [0, 0, 0, 0]],
+                [40, 0, 0, [0, 0, 0, 0]],
+                [40, 0, 0, [0, 0, 0, 0]]
+              ],
+              "out": [],
+              "turn": { "p": 1, "n": 2, "t": 5 },
+              "end": null,
+              "t": 10,
+              "screen": "game",
+              "sel": { "p": 1, "c": 0, "o": null },
+              "markers": [
+                {
+                  "id": "monarch",
+                  "type": "holder",
+                  "name": "MONARCA",
+                  "icon": "star",
+                  "tone": "gold",
+                  "enabled": true
+                },
+                {
+                  "id": "initiative",
+                  "type": "holder",
+                  "name": "INICIATIVA",
+                  "icon": "tower",
+                  "tone": "sand",
+                  "enabled": false
+                },
+                {
+                  "id": "daynight",
+                  "type": "state",
+                  "name": "DIA Y NOCHE",
+                  "values": [
+                    { "name": "DIA", "icon": "sun", "tone": "gold" },
+                    { "name": "NOCHE", "icon": "moon", "tone": "lilac" }
+                  ],
+                  "enabled": true
+                },
+                {
+                  "id": "blessing",
+                  "type": "flag",
+                  "name": "BENDICION",
+                  "icon": "gem",
+                  "tone": "mint",
+                  "enabled": true
+                }
+              ],
+              "marks": [3, null, 0, [2]]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "live.stop",
+      "summary": "Stops the live events.",
+      "x-since": "0.66.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/live.stop/result" }
+      },
+      "examples": [{ "name": "stop", "params": [], "result": { "name": "result", "value": {} } }]
+    },
+    {
+      "name": "live.event",
+      "summary": "Notification from the board: something happens in the game.",
+      "x-since": "0.66.0",
+      "x-sender": "board",
+      "params": [],
+      "x-params": { "$ref": "esquema.json#/$defs/live_event" },
+      "examples": [
+        {
+          "name": "change",
+          "params": [
+            {
+              "name": "event",
+              "value": { "e": "change", "p": 0, "c": 0, "d": -3, "v": 37, "t": 0, "n": 1 }
+            }
+          ]
+        },
+        {
+          "name": "dice",
+          "params": [{ "name": "event", "value": { "e": "dice", "sides": 20, "v": 14 } }]
+        },
+        {
+          "name": "turn",
+          "params": [
+            { "name": "event", "value": { "e": "turn", "p": 1, "dur": 5, "t": 5, "n": 2 } }
+          ]
+        },
+        {
+          "name": "marker",
+          "params": [
+            { "name": "event", "value": { "e": "marker", "m": 0, "p": 1, "t": 5, "n": 2 } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "log.start",
+      "summary": "Starts the log: the lines the board kept and the new ones come as log.event.",
+      "description": "Nothing debug-related goes out of the board until this is called. The board keeps the last 4 KB of lines (the start-up too), so the first log.event are old ones. A second log.start sends the kept lines again.",
+      "x-since": "0.76.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/log.start/result" }
+      },
+      "examples": [{ "name": "start", "params": [], "result": { "name": "result", "value": {} } }]
+    },
+    {
+      "name": "log.stop",
+      "summary": "Stops the log.",
+      "x-since": "0.76.0",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": { "$ref": "esquema.json#/$defs/methods/log.stop/result" }
+      },
+      "examples": [{ "name": "stop", "params": [], "result": { "name": "result", "value": {} } }]
+    },
+    {
+      "name": "scrolls.list",
+      "summary": "Lists the scrolls of a game on the board.",
+      "description": "Available when orbe.version says print. Lower order first; one the board cannot read only has id, size and valid.",
+      "x-since": "0.78.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "game",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.list/params/properties/game"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "esquema.json#/$defs/methods/scrolls.list/result"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ],
+      "examples": [
+        {
+          "name": "list",
+          "params": [
+            {
+              "name": "game",
+              "value": "magic"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "max": 16,
+              "bytes_max": 98304,
+              "used": 8192,
+              "scrolls": [
+                {
+                  "id": "blanco",
+                  "name": "EN BLANCO",
+                  "order": 0,
+                  "h": 240,
+                  "size": 180,
+                  "crc": "cdb184b7",
+                  "valid": true
+                },
+                {
+                  "id": "tesoro",
+                  "name": "TESORO",
+                  "order": 1,
+                  "h": 8,
+                  "size": 387,
+                  "crc": "dae01a35",
+                  "valid": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "scrolls.send",
+      "summary": "Starts sending a scroll: its game, id, name, order, size and the CRC32 of its compressed image.",
+      "description": "The image is 384 dots wide and h rows tall, 1 bit per dot (bit 0 is the leftmost, 1 is black), rows one after another and compressed with PackBits. With fields (when orbe.version says fields), the data also carry the fields and the lines that name them; the board writes the values when printing.",
+      "x-since": "0.78.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "game",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/game"
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/id"
+          }
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/name"
+          }
+        },
+        {
+          "name": "order",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/order"
+          }
+        },
+        {
+          "name": "w",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/w"
+          }
+        },
+        {
+          "name": "h",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/h"
+          }
+        },
+        {
+          "name": "size",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/size"
+          }
+        },
+        {
+          "name": "crc",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/crc"
+          }
+        },
+        {
+          "name": "fields",
+          "required": false,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.send/params/properties/fields"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "esquema.json#/$defs/methods/scrolls.send/result"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/TooBig"
+        },
+        {
+          "$ref": "#/components/errors/Full"
+        },
+        {
+          "$ref": "#/components/errors/Memory"
+        }
+      ],
+      "examples": [
+        {
+          "name": "send",
+          "params": [
+            {
+              "name": "game",
+              "value": "magic"
+            },
+            {
+              "name": "id",
+              "value": "tesoro"
+            },
+            {
+              "name": "name",
+              "value": "TESORO"
+            },
+            {
+              "name": "order",
+              "value": 1
+            },
+            {
+              "name": "w",
+              "value": 384
+            },
+            {
+              "name": "h",
+              "value": 8
+            },
+            {
+              "name": "size",
+              "value": 387
+            },
+            {
+              "name": "crc",
+              "value": "dae01a35"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "received": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "scrolls.chunk",
+      "summary": "Sends one piece of the scroll in base64; the last piece completes it.",
+      "description": "Any other request abandons a scroll half sent.",
+      "x-since": "0.78.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "offset",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.chunk/params/properties/offset"
+          }
+        },
+        {
+          "name": "data",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.chunk/params/properties/data"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "esquema.json#/$defs/methods/scrolls.chunk/result"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/Crc"
+        },
+        {
+          "$ref": "#/components/errors/Invalid"
+        },
+        {
+          "$ref": "#/components/errors/Full"
+        },
+        {
+          "$ref": "#/components/errors/Flash"
+        },
+        {
+          "$ref": "#/components/errors/Offset"
+        }
+      ],
+      "examples": [
+        {
+          "name": "chunk",
+          "params": [
+            {
+              "name": "offset",
+              "value": 0
+            },
+            {
+              "name": "data",
+              "value": "f2xOdJITJSIuMaHNE74S7UJpZs4k/CPX2o0gl2FqBpVuworUAxNoKNRXHjxd7m5ewEqREV9dO1E+wlOkFq1u5TiUEdAomqNM9cA0fFnK8ISV82EbC1Bo1ZgE+S63KZlVV3mZvnjAEGaHApnlf2zSNbz7j0Sd7uI74ezMjL/1v77Cfwvb+Guc5U+FtgfPRulKSyr71OWPT+FcERKCGKMrGPdy34/Vekdb3uR0NJMmXJGd2YvmVFmKnQ8fDtQq3eDc2F6Qbq0c2avqntPaiJjb4APBQn7rcrhNLAN3exjlL0M5f7Qu2cpqC02rbK8GE39tVdm5VAFS8SuLtuUtPDIuhQ=="
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "received": 256
+            }
+          }
+        },
+        {
+          "name": "last chunk",
+          "params": [
+            {
+              "name": "offset",
+              "value": 256
+            },
+            {
+              "name": "data",
+              "value": "88x/5Iiw+xG03wLWbGUQX3FsGYgg73JMbgQv8qPsPPbZ3D64NIkn5952m6vJ/QaVJB96R5oLSeJNb2c0lYJ8n3nOzMfpvscDwexvgX4nbje+RfONeq9QywKlVUS8VWpAm6BuqmGnU36VF3bxRDm/XXe5ffN3Mf4fw33xus6+fPJ5Kh0="
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {
+              "result": "new",
+              "id": "tesoro"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "scrolls.delete",
+      "summary": "Deletes a scroll of a game.",
+      "x-since": "0.78.0",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "game",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.delete/params/properties/game"
+          }
+        },
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "$ref": "esquema.json#/$defs/methods/scrolls.delete/params/properties/id"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "esquema.json#/$defs/methods/scrolls.delete/result"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Flash"
+        }
+      ],
+      "examples": [
+        {
+          "name": "delete",
+          "params": [
+            {
+              "name": "game",
+              "value": "magic"
+            },
+            {
+              "name": "id",
+              "value": "tesoro"
+            }
+          ],
+          "result": {
+            "name": "result",
+            "value": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "log.event",
+      "summary": "Notification from the board: a line of its debug log, after log.start.",
+      "x-since": "0.76.0",
+      "x-sender": "board",
+      "params": [],
+      "x-params": { "$ref": "esquema.json#/$defs/log_event" },
+      "examples": [
+        {
+          "name": "warn",
+          "params": [
+            {
+              "name": "event",
+              "value": {
+                "area": "guardado",
+                "level": "warn",
+                "text": "partida: no vale (otra versión o datos dañados); se ignora"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "components": {
+    "errors": {
+      "ParseError": {
+        "code": -32700,
+        "message": "Parse error",
+        "x-description": "The line starts with { but is not JSON."
+      },
+      "InvalidRequest": {
+        "code": -32600,
+        "message": "Invalid request",
+        "x-description": "It is JSON but not a request, or the line is over 512 bytes."
+      },
+      "MethodNotFound": {
+        "code": -32601,
+        "message": "Method not found",
+        "x-description": "The method does not exist."
+      },
+      "InvalidParams": {
+        "code": -32602,
+        "message": "Invalid params",
+        "x-description": "The parameters are not those of the method.",
+        "data": { "field": "offset" }
+      },
+      "InternalError": {
+        "code": -32603,
+        "message": "Internal error",
+        "x-description": "An internal failure of the board."
+      },
+      "Busy": {
+        "code": -32001,
+        "message": "Busy",
+        "x-description": "Another operation is half done (a game is being sent) and the request is not part of it."
+      },
+      "Crc": {
+        "code": -32002,
+        "message": "Crc",
+        "x-description": "The received game or scroll does not have the announced CRC32."
+      },
+      "Invalid": {
+        "code": -32003,
+        "message": "Invalid",
+        "x-description": "The game is not valid: its shape or one of its rules fails (rule Format: it asks for a game format newer than the board reads). A scroll: its image does not give h rows of 384 dots.",
+        "data": { "shape": "counters[0].icon", "reason": "Enum" }
+      },
+      "Full": {
+        "code": -32004,
+        "message": "Full",
+        "x-description": "The board already holds 8 games and the incoming one is new; or the game already holds 16 scrolls or 96 KB of them, or the flash has no room."
+      },
+      "NotFound": {
+        "code": -32005,
+        "message": "NotFound",
+        "x-description": "The game, the saved game or the scroll does not exist, or there is no game to play."
+      },
+      "Flash": {
+        "code": -32006,
+        "message": "Flash",
+        "x-description": "Writing to the flash failed."
+      },
+      "Memory": {
+        "code": -32007,
+        "message": "Memory",
+        "x-description": "There is no memory to receive the game or the scroll."
+      },
+      "TooBig": {
+        "code": -32008,
+        "message": "TooBig",
+        "x-description": "The announced game is over 8192 bytes, or the scroll over 38700.",
+        "data": { "max": 8192 }
+      },
+      "Active": {
+        "code": -32009,
+        "message": "Active",
+        "x-description": "The game in progress cannot be forgotten."
+      },
+      "Offset": {
+        "code": -32010,
+        "message": "Offset",
+        "x-description": "An offset past the end, or a piece that is not the next one.",
+        "data": { "received": 320 }
+      }
+    }
+  }
+}

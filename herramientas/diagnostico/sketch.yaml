@@ -1,0 +1,11 @@
+# Placa y versiones del diagnóstico: las mismas que el firmware, sin librerías.
+# arduino-cli usa el perfil "placa" (default_profile); el IDE no lee este fichero.
+profiles:
+  placa:
+    notes: Las versiones con las que se prueba el firmware.
+    fqbn: esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=custom
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+default_profile: placa

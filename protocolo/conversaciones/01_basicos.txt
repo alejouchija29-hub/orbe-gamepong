@@ -1,0 +1,45 @@
+# Lo básico de JSON-RPC: la versión, los errores de la petición y los ids.
+@ juego pruebas/juegos/es/magic.json
+
+→ {"jsonrpc":"2.0","id":1,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":1,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# El id puede ser una cadena: vuelve tal cual.
+→ {"jsonrpc":"2.0","id":"a1","method":"orbe.version"}
+← {"jsonrpc":"2.0","id":"a1","result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# Un método que no existe.
+→ {"jsonrpc":"2.0","id":2,"method":"orbe.reboot"}
+← {"jsonrpc":"2.0","id":2,"error":{"code":-32601,"message":"Method not found"}}
+
+# Empieza por { pero no es JSON: no se puede saber el id.
+→ {"jsonrpc":"2.0","id":3,"method":
+← {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
+
+# Un lote no se admite: empieza por [, así que no es del protocolo y la placa no contesta.
+→ [{"jsonrpc":"2.0","id":4,"method":"orbe.version"}]
+
+# Sin "jsonrpc": no es una petición, pero el id se puede leer.
+→ {"id":5,"method":"orbe.version"}
+← {"jsonrpc":"2.0","id":5,"error":{"code":-32600,"message":"Invalid request"}}
+
+# Sin id es una notificación: la placa no contesta.
+→ {"jsonrpc":"2.0","method":"orbe.version"}
+
+# Una línea que no empieza por { no es del protocolo: la placa la ignora.
+→ ORBE?
+
+# Parámetros que no son los del método.
+→ {"jsonrpc":"2.0","id":6,"method":"history.read","params":{"n":"uno","offset":0}}
+← {"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Invalid params","data":{"field":"n"}}}
+
+→ {"jsonrpc":"2.0","id":7,"method":"history.read","params":{"n":1}}
+← {"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Invalid params","data":{"field":"offset"}}}
+
+# Un método sin parámetros ignora los que lleve.
+→ {"jsonrpc":"2.0","id":8,"method":"orbe.version","params":{"x":1}}
+← {"jsonrpc":"2.0","id":8,"result":{"version":"0.78.0","protocol":3,"format":9,"history":4,"live":4,"board":"s3-knob-lcd-1.8","ble":true,"print":true,"fields":true}}
+
+# La batería: la placa del PC es falsa y siempre da lo mismo.
+→ {"jsonrpc":"2.0","id":9,"method":"battery.get"}
+← {"jsonrpc":"2.0","id":9,"result":{"usb":false,"percent":93,"mv":4030,"low":false,"critical":false}}

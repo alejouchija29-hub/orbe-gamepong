@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scrolls",
+  "description": "The scrolls of a game: small 1-bit images the board keeps to print, listed in scrolls/scrolls.json next to the game.",
+  "$comment": "Scrolls, fase 3 (0.78.0). Forma de <juego>/scrolls/scrolls.json en el paquete que se distribuye (la web y el repositorio; la placa no lo lee): junto a él, un PNG por scroll, <id>.png, de 1 bit, 384 puntos de ancho y de 1 a SCROLL_ALTO_MAX filas. A la placa llega cada scroll por scrolls.send (protocolo/esquema.json), ya comprimido. Los topes son los de firmware/orbe/src/app/scrolls.h (SCROLLS_MAX, SCROLL_NOMBRE_MAX; el id, como el de un juego): pruebas/prueba_scrolls.cpp los compara con este esquema. Que los id no se repitan no lo dice el esquema: lo comprueba herramientas/juegos/comprobar_esquema.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "game", "scrolls"],
+  "properties": {
+    "format": {
+      "description": "Format of this file: 1.",
+      "$comment": "Sube solo si cambia la forma de este fichero; añadir claves opcionales no la sube.",
+      "const": 1
+    },
+    "game": {
+      "description": "Id of the game these scrolls belong to.",
+      "$comment": "El mismo id que el del juego (juegos/esquema.json, game).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,15}$"
+    },
+    "scrolls": {
+      "description": "The scrolls, at most 16, each with a different id.",
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/scroll" }
+    }
+  },
+  "$defs": {
+    "scroll": {
+      "description": "One scroll: its id, its name and where it goes in the list.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "order"],
+      "properties": {
+        "id": {
+          "description": "Id of the scroll, also the name of its image (<id>.png): 1 to 15 characters of a-z, 0-9 and _.",
+          "$comment": "SCROLL_ID_MAX (app/scrolls.h). En la placa, /scrolls/<juego>/<id>.bin.",
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,15}$"
+        },
+        "name": {
+          "description": "Name shown on the board: 1 to 16 characters of ASCII 0x20 to 0x5F.",
+          "$comment": "SCROLL_NOMBRE_MAX (app/scrolls.h): como el nombre de un juego, mayúsculas sin tildes (la Montserrat 14 solo tiene 0x20-0x5F), hasta 16 bytes.",
+          "type": "string",
+          "pattern": "^[ -_]{1,16}$"
+        },
+        "order": {
+          "description": "Position in the list: lower first; ties go by id.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "source": {
+          "description": "How the scroll was made, for the web to edit it again; the board ignores it.",
+          "$comment": "Libre por ahora (plantillas, Scrolls fase 5): ni la placa ni el protocolo lo leen.",
+          "type": "object"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "format": 1,
+      "game": "magic",
+      "scrolls": [
+        { "id": "tesoro", "name": "TESORO", "order": 0, "source": { "template": "token", "fields": {} } }
+      ]
+    }
+  ]
+}

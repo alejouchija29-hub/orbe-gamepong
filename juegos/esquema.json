@@ -1,0 +1,538 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game",
+  "description": "Definition of a game for Orbe: the counters, when a game ends, and the modes.",
+  "$comment": "Documentación de la forma de official/<idioma>/<id>/<id>.json de orbe_games, el repositorio de los juegos (FORMATO 8; ver juegos/README.md). Un juego está en un idioma: sus textos son cadenas, y el idioma lo dice la carpeta. La forma la comprueba el firmware al leerlo (juego_leer_json, firmware/orbe/src/app/juego_json); si los valores tienen sentido, juego_validar (firmware/orbe/src/app/juego_validar) y aspecto_validar (src/ui/aspecto_contador).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "game", "version", "name", "players", "end", "counters"],
+  "properties": {
+    "format": {
+      "description": "Format of this definition: the lowest board format that understands every key it uses. A board with a lower format rejects the game, saying which one it needs.",
+      "$comment": "Paso 76 (formato 8): obligatorio. Es el formato mínimo que necesitan sus claves (ORBE_FORMATO, version.h, lo dice orbe.version); el editor de la web lo pone solo. La placa lo lee antes que nada: si es mayor que el suyo, ReglaJuego::Formato (Format) con los dos números. Los formatos anteriores se convierten en la web (migraciones), no en el firmware.",
+      "type": "integer",
+      "minimum": 1,
+      "examples": [8]
+    },
+    "game": {
+      "description": "Game id, equal to the file name: 1 to 15 characters of a-z, 0-9 and _.",
+      "$comment": "Id del juego: igual que el nombre del fichero (magic → official/es/magic/magic.json y official/en/magic/magic.json de orbe_games; en la placa, /juegos/magic.json). De 1 a 15 caracteres de [a-z0-9_] (juego_validar, regla IdForma).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,15}$"
+    },
+    "version": {
+      "description": "Version of this definition, starting at 1.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": { "$ref": "#/$defs/texto_nombre" },
+    "players": {
+      "description": "How many players the game allows (1 to 4; with 1 the game is played alone).",
+      "$comment": "Formato 9 (paso 85.2, 0.85.0): el mínimo baja de 2 a 1. Con 1 jugador la partida es de uno: vista SOLO, sin ganar por quedar uno en pie (juego_validar compara con JUGADORES_MIN). Un juego que solo admite 1 (min = max = 1) no tiene página JUGADORES en NUEVA PARTIDA.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max", "default"],
+      "properties": {
+        "min": {
+          "description": "Fewest players.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "max": {
+          "description": "Most players.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "default": {
+          "description": "Players in a new game.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    },
+    "end": {
+      "description": "When a player loses and when the game ends.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lose", "finish"],
+      "properties": {
+        "lose": {
+          "description": "When a player loses: any_counter_lethal, with any lethal counter.",
+          "enum": ["any_counter_lethal"]
+        },
+        "finish": {
+          "description": "When the game ends if nobody wins first: one_left_standing, when one player is left.",
+          "enum": ["one_left_standing"]
+        },
+        "win": {
+          "description": "When a player wins at once: any_counter_winning, with any counter at its goal. Only with a winning counter.",
+          "$comment": "Opcional: cuándo gana un jugador, acabando la partida al instante. any_counter_winning: con cualquier contador en su meta (winning); dos o más a la vez, empate. Va si y solo si algún contador tiene winning (juego_validar, regla FinGanar).",
+          "enum": ["any_counter_winning"]
+        }
+      }
+    },
+    "counters": {
+      "description": "The counters, from 1 to 6. The first is the main one.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/contador" }
+    },
+    "turns": {
+      "description": "Turns: on, active by default; off, inactive by default; none, the game has no turns.",
+      "$comment": "Los turnos (paso 65, desde FORMATO 4; opcional, \"on\" sin él): on, TURNOS en SÍ de serie; off, en NO de serie; none, el juego no tiene turnos (FORMATO no enseña TURNOS).",
+      "enum": ["on", "off", "none"]
+    },
+    "markers": {
+      "description": "The markers, up to 4: what is not a number. Counters plus markers are at most 8.",
+      "$comment": "Los marcadores (paso 70, desde FORMATO 6; opcional): lo que no es un número. holder, una marca que tiene un jugador o nadie y pasa de mano; state, un estado de toda la partida con valores en ciclo; flag, sí o no por jugador. Como mucho 4, y contadores + marcadores <= 8 (regla RadialSlots: un icono por cada uno en el radial).",
+      "type": "array",
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/marcador" }
+    },
+    "order": {
+      "description": "Ids of all counters and markers, once each, in presentation order.",
+      "$comment": "El orden común (paso 70.1, desde FORMATO 7; opcional): los ids de todos los contadores y marcadores, cada uno una vez, en el orden en que se presentan (el radial y FORMATO › CONTADORES). El primero, el contador principal. Sin él, los contadores y luego los marcadores. No cambia counters ni markers (regla OrderIds).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "type": "string" }
+    },
+    "presets": {
+      "description": "The modes, up to 4, by id.",
+      "$comment": "Los modos (FORMATO › MODO en la placa, paso 65): por id, su nombre (name, desde FORMATO 4; único en el juego), players y el valor de cada contador con setting (un entero con start, true/false con toggle). Desde FORMATO 7, también el de los marcadores con setting que quiera (true/false o 1/0): el que no se nombra no cambia.",
+      "type": "object",
+      "maxProperties": 4,
+      "additionalProperties": {
+        "title": "Mode",
+        "description": "A mode: its name, the players, and a value for each counter or marker with a setting.",
+        "type": "object",
+        "required": ["name", "players"],
+        "properties": {
+          "name": { "$ref": "#/$defs/texto_nombre" },
+          "players": {
+            "description": "Players in this mode.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
+        },
+        "additionalProperties": {
+          "description": "Value of a setting, under its id: an integer for start, true or false for toggle.",
+          "type": ["integer", "boolean"]
+        },
+        "examples": [
+          {
+            "name": "COMMANDER",
+            "players": 4,
+            "life": 40,
+            "poison": true,
+            "tax": true,
+            "commander": true
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "marcador": {
+      "title": "Marker",
+      "description": "A marker: a mark held by one player, a state for the whole game, or a yes or no per player.",
+      "$comment": "Un marcador (paso 70). id: único, también frente a los de los contadores (MarkerId). name: como un texto de contador (MarkerText). Con holder y flag, icon y tone; con state, values (de 1 a 4, StateValues), cada uno con su name, icon y tone. adds, solo en holder: lo que suma la marca a su dueño en un contador sin per_opponent (MarkerAdds).",
+      "oneOf": [
+        {
+          "description": "A mark held by one player or by nobody, which passes between hands.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "name", "icon", "tone"],
+          "properties": {
+            "id": {
+              "description": "Marker id, unique among markers and counters.",
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "description": "Marker type: holder, state or flag.",
+              "const": "holder"
+            },
+            "name": { "$ref": "#/$defs/texto_contador" },
+            "icon": { "$ref": "#/$defs/contador/properties/icon" },
+            "tone": { "$ref": "#/$defs/contador/properties/tone" },
+            "setting": { "$ref": "#/$defs/ajuste_marcador" },
+            "adds": {
+              "description": "What the mark adds to its holder in a counter.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["counter", "value"],
+              "properties": {
+                "counter": {
+                  "description": "Id of the counter that receives the points. It has no per_opponent.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "Points the mark adds, at least 1.",
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "A state of the whole game with values that cycle.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "name", "values"],
+          "properties": {
+            "id": {
+              "description": "Marker id, unique among markers and counters.",
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "description": "Marker type: holder, state or flag.",
+              "const": "state"
+            },
+            "name": { "$ref": "#/$defs/texto_contador" },
+            "setting": { "$ref": "#/$defs/ajuste_marcador" },
+            "values": {
+              "description": "The values of the state, from 1 to 4, in order.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "title": "State value",
+                "description": "One value of a state, with its name, icon and tone.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "icon", "tone"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/texto_contador" },
+                  "icon": { "$ref": "#/$defs/contador/properties/icon" },
+                  "tone": { "$ref": "#/$defs/contador/properties/tone" }
+                },
+                "examples": [{ "name": "DAY", "icon": "sun", "tone": "gold" }]
+              }
+            }
+          }
+        },
+        {
+          "description": "A yes or no for each player.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "type", "name", "icon", "tone"],
+          "properties": {
+            "id": {
+              "description": "Marker id, unique among markers and counters.",
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "description": "Marker type: holder, state or flag.",
+              "const": "flag"
+            },
+            "name": { "$ref": "#/$defs/texto_contador" },
+            "icon": { "$ref": "#/$defs/contador/properties/icon" },
+            "tone": { "$ref": "#/$defs/contador/properties/tone" },
+            "setting": { "$ref": "#/$defs/ajuste_marcador" }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "id": "army",
+          "type": "holder",
+          "name": "ARMY",
+          "icon": "sword",
+          "tone": "gold",
+          "adds": { "counter": "points", "value": 2 },
+          "setting": { "type": "toggle", "default": true }
+        }
+      ]
+    },
+    "ajuste_marcador": {
+      "description": "Lets the player turn a marker on or off in Format › Counters. Without it, the marker is always on.",
+      "$comment": "El ajuste de un marcador (paso 70.1, desde FORMATO 7; opcional): SÍ/NO en FORMATO › CONTADORES, como un contador activable. Sin él, siempre activo. Solo toggle.",
+      "oneOf": [
+        {
+          "description": "A yes or no switch.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "default"],
+          "properties": {
+            "type": {
+              "description": "Setting type: toggle.",
+              "const": "toggle"
+            },
+            "default": {
+              "description": "Whether it is on in a new game.",
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "texto_nombre": {
+      "description": "Name of a game or mode: 1 to 10 characters of ASCII 0x20 to 0x5F.",
+      "$comment": "El nombre del juego (y el de un modo, desde FORMATO 4), en el idioma del juego (desde FORMATO 3, paso 63: una cadena, no un texto por idioma): de 1 a 10 caracteres de ASCII 0x20-0x5F (JUEGO_NOMBRE_MAX: los que caben siempre en la Montserrat 24 del menú).",
+      "type": "string",
+      "pattern": "^[ -_]{1,10}$"
+    },
+    "texto_contador": {
+      "description": "Text of a counter or marker: 1 to 12 characters of ASCII 0x20 to 0x5F.",
+      "$comment": "Un texto de contador, en el idioma del juego: de 1 a 12 caracteres de ASCII 0x20-0x5F (JUEGO_TEXTO_MAX; mayúsculas sin tildes, cifras y signos: los de la Montserrat 14).",
+      "type": "string",
+      "pattern": "^[ -_]{1,12}$"
+    },
+    "contador": {
+      "title": "Counter",
+      "description": "A counter: its range, start value, wheel step, and when it makes a player lose or win.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "table_label", "icon", "tone", "range", "start", "wheel", "gauge"],
+      "properties": {
+        "id": {
+          "description": "Counter id, unique in the game. It cannot be players or name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "primary": {
+          "description": "Main counter. Exactly one: always on, without per_opponent, setting toggle or effects.",
+          "type": "boolean"
+        },
+        "name": { "$ref": "#/$defs/texto_contador" },
+        "name_one": { "$ref": "#/$defs/texto_contador" },
+        "table_label": { "$ref": "#/$defs/texto_contador" },
+        "icon": {
+          "description": "Icon shown in Format, from the editor catalogue.",
+          "$comment": "Icono de FORMATO (en el color de la sección): el catálogo del editor de la web.",
+          "enum": [
+            "heart", "drop", "crown", "pip", "star", "flag", "shield", "sword", "skull", "potion",
+            "tower", "key", "flame", "bolt", "moon", "sun", "leaf", "gem", "coin", "die",
+            "hourglass", "book", "target", "eye",
+            "n0", "n1", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "diamond", "tree", "fist", "spiral",
+            "gear", "sparkle", "claw", "brick", "sheep", "wheat", "mountain", "card", "hand", "trophy",
+            "snowflake", "up", "down", "plus", "minus"
+          ]
+        },
+        "tone": {
+          "description": "Tone of the label and gauge in the game, from the editor catalogue.",
+          "enum": [
+            "neutral", "poison", "commander", "tax", "gold", "lime", "mint", "sky", "lilac",
+            "magenta", "pink", "sand"
+          ]
+        },
+        "per_opponent": {
+          "description": "One box per opponent, as with commander damage.",
+          "type": "boolean"
+        },
+        "range": {
+          "description": "The values the counter can take.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": {
+              "description": "Lowest value.",
+              "type": "integer",
+              "minimum": -99,
+              "maximum": 999
+            },
+            "max": {
+              "description": "Highest value.",
+              "type": "integer",
+              "minimum": -99,
+              "maximum": 999
+            }
+          }
+        },
+        "start": {
+          "description": "Value at the start of a game, inside range and not lethal.",
+          "type": "integer"
+        },
+        "wheel": {
+          "description": "How the dial changes the value.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["step"],
+          "properties": {
+            "step": {
+              "description": "Value change per dial click.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "lethal": {
+          "description": "Makes a player lose on reaching a value. Without it, the counter never makes a player lose.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["when", "value"],
+          "properties": {
+            "when": {
+              "description": "Which side of value is lethal.",
+              "enum": ["at_or_below", "at_or_above"]
+            },
+            "value": {
+              "description": "The lethal value.",
+              "type": "integer"
+            }
+          }
+        },
+        "winning": {
+          "description": "Fixed goal: reaching it wins the game with end.win. Not with lethal, per_opponent or rising_is_bad.",
+          "$comment": "Opcional: la meta, fija. Llegar a ella hace ganar (con end.win). Dentro de range, sin start ni ningún inicio de setting en ella, sin lethal ni per_opponent en el mismo contador y sin rising_is_bad (reglas Meta, InicioMeta, MetaRara, AjusteInicio y SubirMalo).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["when", "value"],
+          "properties": {
+            "when": {
+              "description": "Which side of value counts as the goal.",
+              "enum": ["at_or_below", "at_or_above"]
+            },
+            "value": {
+              "description": "The goal value.",
+              "type": "integer"
+            }
+          }
+        },
+        "gauge": {
+          "description": "How the gauge fills, from start to the lethal value: drains or fills.",
+          "enum": ["drains", "fills"]
+        },
+        "rising_is_bad": {
+          "description": "Only without lethal or winning: the change capsule is red when going up and green when going down.",
+          "type": "boolean"
+        },
+        "attributable": {
+          "description": "Each change can record who makes it. Not with per_opponent.",
+          "$comment": "Formato 5 (paso 68): cada cambio puede llevar quién lo hace (el arrastre, el que juega o nadie), como las vidas y el veneno de Commander. No va con per_opponent, que ya lo es (regla Attributable).",
+          "type": "boolean"
+        },
+        "effects": {
+          "description": "What a change does to another counter. At most one.",
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "title": "Effect",
+            "description": "One effect on another counter.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on_add", "counter"],
+            "properties": {
+              "on_add": {
+                "description": "What happens when this counter goes up: subtract_from, the same amount is subtracted from counter.",
+                "enum": ["subtract_from"]
+              },
+              "counter": {
+                "description": "Id of the other counter. It has no per_opponent or effects.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "setting": {
+          "description": "What the player can change in Format: the start value or an on and off switch.",
+          "$comment": "Lo que se cambia en FORMATO.",
+          "oneOf": [
+            {
+              "description": "Lets the player choose the start value.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "min", "max", "step", "default"],
+              "properties": {
+                "type": {
+                  "description": "Setting type: start or toggle.",
+                  "const": "start"
+                },
+                "min": {
+                  "description": "Lowest start value.",
+                  "type": "integer"
+                },
+                "max": {
+                  "description": "Highest start value.",
+                  "type": "integer"
+                },
+                "step": {
+                  "description": "Change per click in Format.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "default": {
+                  "description": "Start value of a new game. Equal to start.",
+                  "type": "integer"
+                }
+              }
+            },
+            {
+              "description": "Lets the player turn the counter on or off.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "default"],
+              "properties": {
+                "type": {
+                  "description": "Setting type: start or toggle.",
+                  "const": "toggle"
+                },
+                "default": {
+                  "description": "Whether it is on in a new game.",
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "id": "life",
+          "primary": true,
+          "name": "LIFE",
+          "name_one": "LIFE",
+          "table_label": "LIFE",
+          "icon": "heart",
+          "tone": "neutral",
+          "attributable": true,
+          "range": { "min": -99, "max": 999 },
+          "start": 40,
+          "wheel": { "step": 1 },
+          "lethal": { "when": "at_or_below", "value": 0 },
+          "gauge": "drains",
+          "setting": { "type": "start", "min": 1, "max": 999, "step": 1, "default": 40 }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "format": 8,
+      "game": "lorcana",
+      "version": 2,
+      "name": "LORCANA",
+      "players": { "min": 2, "max": 4, "default": 2 },
+      "end": {
+        "lose": "any_counter_lethal",
+        "finish": "one_left_standing",
+        "win": "any_counter_winning"
+      },
+      "counters": [
+        {
+          "id": "lore",
+          "primary": true,
+          "name": "LORE",
+          "table_label": "LORE",
+          "icon": "gem",
+          "tone": "lilac",
+          "range": { "min": 0, "max": 30 },
+          "start": 0,
+          "wheel": { "step": 1 },
+          "winning": { "when": "at_or_above", "value": 20 },
+          "gauge": "fills"
+        }
+      ]
+    }
+  ]
+}

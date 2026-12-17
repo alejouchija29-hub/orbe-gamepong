@@ -1,0 +1,19 @@
+# Tabla de particiones de Orbe (paso 47.1): copia exacta de default_16MB.csv del core
+# esp32 3.3.12, que la placa ESP32S3 Dev Module no ofrece en su menú. El core copia este
+# fichero encima de la tabla del menú (platform.txt, recipe.hooks.prebuild.3), así que
+# sketch.yaml (y el IDE) usan PartitionScheme=custom. pruebas/ejecutar.sh vigila que
+# las filas sigan idénticas a las del core.
+# - nvs y otadata en el mismo sitio que con app3M_fat9M_16MB: los ajustes y la partida
+#   sobreviven al cambio de tabla. No moverlas nunca.
+# - app0 y app1 de 6,25 MB: sitio para crecer (BLE, WiFi) sin perder la OTA.
+# - spiffs (3,375 MB): para LittleFS (los juegos del Plan 2); hoy nadie la monta.
+#   LittleFS.begin() busca esta etiqueta por defecto.
+# - Con custom nadie comprueba que el programa quepa en app0 (el máximo pasa a 16 MB):
+#   lo comprueba el script de publicación de la web.
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x640000,
+app1,     app,  ota_1,   0x650000,0x640000,
+spiffs,   data, spiffs,  0xc90000,0x360000,
+coredump, data, coredump,0xFF0000,0x10000,

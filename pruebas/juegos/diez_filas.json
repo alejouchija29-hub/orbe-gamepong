@@ -1,0 +1,90 @@
+{
+  "format": 8,
+  "game": "diez_filas",
+  "version": 1,
+  "name": "DIEZ FILAS",
+  "players": { "min": 2, "max": 4, "default": 4 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing"
+  },
+  "counters": [
+    {
+      "id": "life",
+      "primary": true,
+      "name": "VIDAS",
+      "name_one": "VIDA",
+      "table_label": "VIDAS",
+      "icon": "heart",
+      "tone": "neutral",
+      "attributable": true,
+      "range": { "min": -99, "max": 999 },
+      "start": 40,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_below", "value": 0 },
+      "gauge": "drains"
+    },
+    {
+      "id": "poison",
+      "name": "VENENO",
+      "table_label": "VENENO",
+      "icon": "drop",
+      "tone": "poison",
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 10 },
+      "gauge": "fills"
+    },
+    {
+      "id": "energy",
+      "name": "ENERGIA",
+      "table_label": "ENERGIA",
+      "icon": "star",
+      "tone": "gold",
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "gauge": "fills"
+    },
+    {
+      "id": "tax",
+      "name": "IMPUESTO",
+      "table_label": "IMPUESTO",
+      "icon": "pip",
+      "tone": "tax",
+      "range": { "min": 0, "max": 20 },
+      "start": 0,
+      "wheel": { "step": 2 },
+      "gauge": "fills",
+      "rising_is_bad": true
+    },
+    {
+      "id": "commander",
+      "name": "COMANDANTE",
+      "table_label": "CMDR",
+      "icon": "crown",
+      "tone": "commander",
+      "per_opponent": true,
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 21 },
+      "gauge": "fills",
+      "effects": [{ "on_add": "subtract_from", "counter": "life" }]
+    },
+    {
+      "id": "pact",
+      "name": "PACTO",
+      "table_label": "PACTO",
+      "icon": "key",
+      "tone": "lilac",
+      "per_opponent": true,
+      "range": { "min": 0, "max": 99 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "lethal": { "when": "at_or_above", "value": 15 },
+      "gauge": "fills"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+# La partida de uno (formato 9). La placa tiene SOLITARIO (de 1 a 4 jugadores, 1 de serie: pruebas/juegos/solitario.json)
+# y una partida recién empezada con la configuración de serie: un jugador, 40 vidas, con turnos,
+# en la vista SOLO. Con uno no hay ruleta de quién empieza: juega el 0 desde el segundo 0.
+@ juego pruebas/juegos/solitario.json
+@ partida
+
+→ {"jsonrpc":"2.0","id":1,"method":"live.start"}
+← {"jsonrpc":"2.0","id":1,"result":{"e":"state","game":"solitario","name":"SOLITARIO","hash":"83225027","turns":true,"players":1,"names":[""],"colors":[0],"counters":[{"id":"life","name":"VIDAS","table_label":"VIDAS","icon":"heart","tone":"neutral","enabled":true,"per_opponent":false,"attributable":true},{"id":"poison","name":"VENENO","table_label":"VENENO","icon":"drop","tone":"poison","enabled":true,"per_opponent":false,"attributable":true},{"id":"tax","name":"IMPUESTO","table_label":"IMPUESTO","icon":"pip","tone":"tax","enabled":true,"per_opponent":false,"attributable":false},{"id":"commander","name":"COMANDANTE","table_label":"CMDR","icon":"crown","tone":"commander","enabled":false,"per_opponent":true,"attributable":false}],"values":[[40,0,0,[0]]],"out":[],"turn":{"p":0,"n":1,"t":0},"end":null,"t":0,"screen":"game","sel":{"p":0,"c":0,"o":null},"markers":[{"id":"monarch","type":"holder","name":"MONARCA","icon":"star","tone":"gold","enabled":false},{"id":"initiative","type":"holder","name":"INICIATIVA","icon":"tower","tone":"sand","enabled":false},{"id":"daynight","type":"state","name":"DIA Y NOCHE","values":[{"name":"DIA","icon":"sun","tone":"gold"},{"name":"NOCHE","icon":"moon","tone":"lilac"}],"enabled":false},{"id":"blessing","type":"flag","name":"BENDICION","icon":"gem","tone":"mint","enabled":false}],"marks":[null,null,null,[]]}}
+
+# PASAR con un jugador: vuelve a jugar el mismo, una ronda más.
+@ pasar
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"turn","p":0,"dur":0,"t":0,"n":2}}
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"sel","p":0,"c":0,"o":null}}
+
+# Sus vidas llegan a 0: sale en "out". El fin ("loss", sin ganador ni empate, con el jugador 0) lo
+# confirma la placa tras una espera: lo prueban prueba_historial y prueba_gestor_pantallas.
+@ rueda -40
+@ segundos 5
+← {"jsonrpc":"2.0","method":"live.event","params":{"e":"change","p":0,"c":0,"d":-40,"v":0,"t":0,"n":2}}
+→ {"jsonrpc":"2.0","id":2,"method":"live.start"}
+← {"jsonrpc":"2.0","id":2,"result":{"e":"state","game":"solitario","name":"SOLITARIO","hash":"83225027","turns":true,"players":1,"names":[""],"colors":[0],"counters":[{"id":"life","name":"VIDAS","table_label":"VIDAS","icon":"heart","tone":"neutral","enabled":true,"per_opponent":false,"attributable":true},{"id":"poison","name":"VENENO","table_label":"VENENO","icon":"drop","tone":"poison","enabled":true,"per_opponent":false,"attributable":true},{"id":"tax","name":"IMPUESTO","table_label":"IMPUESTO","icon":"pip","tone":"tax","enabled":true,"per_opponent":false,"attributable":false},{"id":"commander","name":"COMANDANTE","table_label":"CMDR","icon":"crown","tone":"commander","enabled":false,"per_opponent":true,"attributable":false}],"values":[[0,0,0,[0]]],"out":[0],"turn":{"p":0,"n":2,"t":0},"end":null,"t":5,"screen":"game","sel":{"p":0,"c":0,"o":null},"markers":[{"id":"monarch","type":"holder","name":"MONARCA","icon":"star","tone":"gold","enabled":false},{"id":"initiative","type":"holder","name":"INICIATIVA","icon":"tower","tone":"sand","enabled":false},{"id":"daynight","type":"state","name":"DIA Y NOCHE","values":[{"name":"DIA","icon":"sun","tone":"gold"},{"name":"NOCHE","icon":"moon","tone":"lilac"}],"enabled":false},{"id":"blessing","type":"flag","name":"BENDICION","icon":"gem","tone":"mint","enabled":false}],"marks":[null,null,null,[]]}}

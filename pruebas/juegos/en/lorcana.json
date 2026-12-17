@@ -1,0 +1,27 @@
+{
+  "format": 8,
+  "game": "lorcana",
+  "version": 2,
+  "name": "LORCANA",
+  "players": { "min": 2, "max": 4, "default": 2 },
+  "end": {
+    "lose": "any_counter_lethal",
+    "finish": "one_left_standing",
+    "win": "any_counter_winning"
+  },
+  "counters": [
+    {
+      "id": "lore",
+      "primary": true,
+      "name": "LORE",
+      "table_label": "LORE",
+      "icon": "gem",
+      "tone": "lilac",
+      "range": { "min": 0, "max": 30 },
+      "start": 0,
+      "wheel": { "step": 1 },
+      "winning": { "when": "at_or_above", "value": 20 },
+      "gauge": "fills"
+    }
+  ]
+}

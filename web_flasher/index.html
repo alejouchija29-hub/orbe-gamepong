@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbe · Game Pong Edition — Instalador USB Web</title>
+  <link rel="icon" type="image/png" href="./logo-gamepong.png" />
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07090f;
+      --card: #101522;
+      --card-border: #1e2840;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.35);
+      --warn-text: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top center, #131c33 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 32px 16px 48px;
+      line-height: 1.55;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .logo {
+      width: 120px;
+      height: 120px;
+      object-fit: contain;
+      margin: 0 auto 16px;
+      display: block;
+      filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.25));
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 999px;
+      padding: 5px 14px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 540px;
+      margin: 0 auto 24px;
+    }
+
+    .flash-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    esp-web-install-button button[slot="activate"] {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px 28px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.28);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    esp-web-install-button button[slot="activate"]:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(168, 85, 247, 0.36);
+    }
+
+    .slot-msg {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      max-width: 520px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .card h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .card ul,
+    .card ol {
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card strong {
+      color: var(--text);
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-link:hover {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <img class="logo" src="./logo-gamepong.png" alt="Logo de Game Pong" />
+      <div class="badge">JC3636K718C-I-Y1(RD) · ESP32-S3</div>
+      <h1>Orbe · Game Pong Edition</h1>
+      <p class="subtitle">
+        Firmware de Orbe v0.85.0 adaptado a la placa Guition JC3636K718C-I-Y1(RD) con identidad visual
+        no invasiva de Game Pong y Magic: The Gathering incluido de serie.
+      </p>
+
+      <div class="flash-wrap">
+        <esp-web-install-button manifest="./manifest.json">
+          <button slot="activate">Conectar por USB e instalar</button>
+          <div slot="unsupported" class="slot-msg">
+            Tu navegador no soporta Web Serial. Abre esta página en <strong>Google Chrome</strong>,
+            <strong>Microsoft Edge</strong> u <strong>Opera</strong> en un ordenador para flashear por USB-C.
+          </div>
+          <div slot="not-allowed" class="slot-msg">
+            La instalación USB requiere un contexto seguro (HTTPS). Ábrelo desde el enlace de GitHub Pages.
+          </div>
+        </esp-web-install-button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Cómo flashear por cable USB-C</h2>
+        <ol>
+          <li>Usa un cable <strong>USB-C de datos</strong> conectado al ordenador.</li>
+          <li>Pulsa <strong>Conectar por USB e instalar</strong> y elige <strong>USB JTAG/serial debug unit</strong>.</li>
+          <li>Si el puerto no aparece, mantén pulsado el botón <strong>BOOT</strong>, pulsa <strong>RESET</strong> y suelta <strong>BOOT</strong>.</li>
+          <li>En la primera instalación marca <strong>Erase device</strong> para formatear LittleFS y cargar Magic automáticamente.</li>
+        </ol>
+      </article>
+
+      <article class="card">
+        <h2>Identidad visual Game Pong</h2>
+        <ul>
+          <li><strong>Arranque y Acerca de:</strong> pantalla breve (~1,8 s) al encender y logotipo en <em>Dispositivo › Versión</em>.</li>
+          <li><strong>Menú principal:</strong> distintivo compacto y limpio bajo el anillo superior sin interferir con el texto.</li>
+          <li><strong>Herramientas:</strong> marca de agua sutil tras el dado y la moneda (sin afectar partidas ni contadores).</li>
+          <li><strong>Hardware calibrado:</strong> pines ST77916, táctil CST816, rueda, DAC silenciado y motor háptico ERM.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="card">
+      <h2>Descarga directa y gestión de juegos</h2>
+      <div class="links">
+        <a class="btn-link" href="./firmware/orbe-gamepong-jc3636k718-merged.bin" download>
+          Descargar binario combinado (.bin)
+        </a>
+        <a class="btn-link" href="https://orbe.fardel.es/" target="_blank" rel="noopener noreferrer">
+          Abrir orbe.fardel.es (editor y juegos)
+        </a>
+        <a class="btn-link" href="https://github.com/alejouchija29-hub/orbe-gamepong" target="_blank" rel="noopener noreferrer">
+          Ver código fuente en GitHub
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      Basado en <a href="https://orbe.fardel.es/" target="_blank" rel="noopener noreferrer">Orbe</a> ·
+      Licencia GPL-3.0-or-later · Compilado automáticamente con GitHub Actions y ESP Web Tools.
+    </footer>
+  </main>
+</body>
+</html>
