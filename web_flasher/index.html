@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Orbe · Game Pong Edition — Instalador USB Web</title>
+  <title>Orbe · Game Pong Edition v2 — Instalador y Estudio de Sonidos USB</title>
   <link rel="icon" type="image/png" href="./logo-gamepong.png" />
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
   <style>
@@ -11,9 +11,11 @@
       color-scheme: dark;
       --bg: #07090f;
       --card: #101522;
+      --card-2: #151c2f;
       --card-border: #1e2840;
       --accent: #38bdf8;
       --accent-2: #a855f7;
+      --ok: #22c55e;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --warn-bg: rgba(245, 158, 11, 0.12);
@@ -34,13 +36,13 @@
       min-height: 100vh;
       display: flex;
       justify-content: center;
-      padding: 32px 16px 48px;
+      padding: 32px 16px 56px;
       line-height: 1.55;
     }
 
     .container {
       width: 100%;
-      max-width: 760px;
+      max-width: 880px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -56,10 +58,10 @@
     }
 
     .logo {
-      width: 120px;
-      height: 120px;
+      width: 112px;
+      height: 112px;
       object-fit: contain;
-      margin: 0 auto 16px;
+      margin: 0 auto 14px;
       display: block;
       filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.25));
     }
@@ -75,7 +77,7 @@
       border: 1px solid rgba(56, 189, 248, 0.3);
       border-radius: 999px;
       padding: 5px 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     h1 {
@@ -88,7 +90,7 @@
     .subtitle {
       color: var(--muted);
       font-size: 15px;
-      max-width: 540px;
+      max-width: 640px;
       margin: 0 auto 24px;
     }
 
@@ -99,23 +101,31 @@
       gap: 12px;
     }
 
-    esp-web-install-button button[slot="activate"] {
+    esp-web-install-button button[slot="activate"],
+    .btn-primary {
       appearance: none;
       border: none;
       border-radius: 12px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: #ffffff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
-      padding: 14px 28px;
+      padding: 13px 24px;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.28);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
     }
 
-    esp-web-install-button button[slot="activate"]:hover {
+    esp-web-install-button button[slot="activate"]:hover,
+    .btn-primary:hover:not(:disabled) {
       transform: translateY(-1px);
-      box-shadow: 0 12px 28px rgba(168, 85, 247, 0.36);
+      box-shadow: 0 12px 28px rgba(168, 85, 247, 0.35);
+    }
+
+    .btn-primary:disabled,
+    .btn-sm:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .slot-msg {
@@ -125,12 +135,12 @@
       padding: 12px 16px;
       border-radius: 12px;
       font-size: 14px;
-      max-width: 520px;
+      max-width: 560px;
     }
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 16px;
     }
 
@@ -162,6 +172,182 @@
       color: var(--text);
     }
 
+    .studio-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .studio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-sm {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-sm:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .pill-off { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+    .pill-on { background: rgba(34, 197, 94, 0.16); color: var(--ok); }
+    .pill-custom { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; }
+    .pill-factory { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+
+    .cfg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 13px;
+    }
+
+    .cfg-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+
+    select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .sound-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sound-row {
+      background: var(--card-2);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sound-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sound-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sound-title {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sound-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sound-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .progress-wrap {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .progress-wrap.active {
+      display: flex;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.1s linear;
+    }
+
     .links {
       display: flex;
       flex-wrap: wrap;
@@ -190,6 +376,12 @@
       border-color: rgba(56, 189, 248, 0.45);
     }
 
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
     footer {
       text-align: center;
       font-size: 12px;
@@ -207,22 +399,23 @@
   <main class="container">
     <section class="hero">
       <img class="logo" src="./logo-gamepong.png" alt="Logo de Game Pong" />
-      <div class="badge">JC3636K718C-I-Y1(RD) · ESP32-S3</div>
+      <div class="badge">All-in-One v2 · JC3636K718C-I-Y1(RD) · ESP32-S3</div>
       <h1>Orbe · Game Pong Edition</h1>
       <p class="subtitle">
-        Firmware de Orbe v0.85.0 adaptado a la placa Guition JC3636K718C-I-Y1(RD) con identidad visual
-        no invasiva de Game Pong y Magic: The Gathering incluido de serie.
+        Firmware todo-en-uno con <strong>Magic: The Gathering</strong> (y multijuego),
+        modo dedicado para <strong>Yu-Gi-Oh! TCG</strong> y motor de <strong>audio I2S PCM5100A</strong>
+        personalizable desde el navegador.
       </p>
 
       <div class="flash-wrap">
         <esp-web-install-button manifest="./manifest.json">
-          <button slot="activate">Conectar por USB e instalar</button>
+          <button slot="activate">Conectar por USB e instalar firmware</button>
           <div slot="unsupported" class="slot-msg">
             Tu navegador no soporta Web Serial. Abre esta página en <strong>Google Chrome</strong>,
-            <strong>Microsoft Edge</strong> u <strong>Opera</strong> en un ordenador para flashear por USB-C.
+            <strong>Microsoft Edge</strong> u <strong>Opera</strong> en ordenador para flashear y personalizar sonidos.
           </div>
           <div slot="not-allowed" class="slot-msg">
-            La instalación USB requiere un contexto seguro (HTTPS). Ábrelo desde el enlace de GitHub Pages.
+            La conexión USB requiere HTTPS. Abre la página publicada en GitHub Pages.
           </div>
         </esp-web-install-button>
       </div>
@@ -230,24 +423,67 @@
 
     <section class="grid">
       <article class="card">
-        <h2>Cómo flashear por cable USB-C</h2>
-        <ol>
-          <li>Usa un cable <strong>USB-C de datos</strong> conectado al ordenador.</li>
-          <li>Pulsa <strong>Conectar por USB e instalar</strong> y elige <strong>USB JTAG/serial debug unit</strong>.</li>
-          <li>Si el puerto no aparece, mantén pulsado el botón <strong>BOOT</strong>, pulsa <strong>RESET</strong> y suelta <strong>BOOT</strong>.</li>
-          <li>En la primera instalación marca <strong>Erase device</strong> para formatear LittleFS y cargar Magic automáticamente.</li>
-        </ol>
+        <h2>Hub Game Pong y Magic</h2>
+        <ul>
+          <li><strong>Menú inicial:</strong> tras el splash de bienvenida (~1,8 s), elige con el dial entre <strong>MAGIC</strong>, <strong>YU-GI-OH!</strong>, <strong>SONIDO</strong> y <strong>CLIC DIAL</strong>.</li>
+          <li><strong>Volver al Hub:</strong> en el menú principal de Magic, mantén pulsada la pantalla para regresar al Hub Game Pong.</li>
+          <li><strong>Sonidos Magic:</strong> efecto retro tipo bloque/sandbox al recibir daño y campana suave al ganar vida o recuperar contadores.</li>
+          <li><strong>Flasheo USB-C:</strong> usa cable de datos, elige <em>USB JTAG/serial debug unit</em> y marca <em>Erase device</em> la primera vez.</li>
+        </ul>
       </article>
 
       <article class="card">
-        <h2>Identidad visual Game Pong</h2>
+        <h2>Modo dedicado Yu-Gi-Oh! TCG</h2>
         <ul>
-          <li><strong>Arranque y Acerca de:</strong> pantalla breve (~1,8 s) al encender y logotipo en <em>Dispositivo › Versión</em>.</li>
-          <li><strong>Menú principal:</strong> distintivo compacto y limpio bajo el anillo superior sin interferir con el texto.</li>
-          <li><strong>Herramientas:</strong> marca de agua sutil tras el dado y la moneda (sin afectar partidas ni contadores).</li>
-          <li><strong>Hardware calibrado:</strong> pines ST77916, táctil CST816, rueda, DAC silenciado y motor háptico ERM.</li>
+          <li><strong>Duelo dual 8000 LP:</strong> hasta 5 cifras (<code>0..99999</code>), píldora izquierda de escala (<code>+-100 / +-500 / +-1000 / +-50 / +-10</code>) y derecha <code>/2</code> con redondeo oficial hacia arriba.</li>
+          <li><strong>Reloj y Best-of-3:</strong> marcador de match manteniendo intacto el temporizador de ronda (<code>45:00</code> por defecto, <code>5..90</code> min) con alerta a 5:00 y 00:00.</li>
+          <li><strong>Herramientas en duelo:</strong> toca el centro para <em>Historial (32 pasos + Deshacer)</em>, <em>Contadores (MAGIA, KAIJU, TURNOS, EXTRA)</em>, <em>Moneda / Dado D6</em>, giro 180° de J2 y reset protegido.</li>
+          <li><strong>Bloqueo en mesa:</strong> mantén pulsada la pantalla en LP Dual para bloquear y evitar toques o giros accidentales.</li>
         </ul>
       </article>
+    </section>
+
+    <section class="card" id="audio-studio">
+      <div class="studio-head">
+        <h2>Estudio de Sonidos por USB (MP3 / WAV / OGG)</h2>
+        <div class="studio-actions">
+          <button type="button" class="btn-primary" id="btn-serial-conn">Conectar Orbe (Audio USB)</button>
+          <button type="button" class="btn-sm btn-danger" id="btn-reset-all" disabled>Restaurar todos</button>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div>
+          Estado USB: <span class="pill pill-off" id="serial-badge">Desconectado</span>
+          <span id="serial-msg" style="margin-left:8px;color:var(--muted)">
+            Conecta el Orbe por USB para probar o cambiar sus sonidos sin recompilar.
+          </span>
+        </div>
+      </div>
+
+      <div class="cfg-row">
+        <label>
+          Volumen del altavoz:
+          <select id="sel-vol" disabled>
+            <option value="0">SILENCIO</option>
+            <option value="1">BAJO</option>
+            <option value="2" selected>MEDIO</option>
+            <option value="3">ALTO</option>
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" id="chk-clic" checked disabled />
+          <span>Clic suave al girar el dial</span>
+        </label>
+      </div>
+
+      <div class="sound-list" id="sound-list"></div>
+
+      <p class="note">
+        Los archivos que subas (.mp3, .wav u .ogg) se convierten automáticamente en tu navegador a
+        <strong>WAV PCM 16 kHz mono (máx. 3,8 s / 128 KB)</strong> y se guardan en la memoria flash del Orbe.
+        Nota: si vas a reinstalar el firmware completo arriba, pulsa primero <strong>Desconectar</strong> para liberar el puerto USB.
+      </p>
     </section>
 
     <section class="card">
@@ -270,5 +506,414 @@
       Licencia GPL-3.0-or-later · Compilado automáticamente con GitHub Actions y ESP Web Tools.
     </footer>
   </main>
+
+  <script>
+    (() => {
+      const SLOTS = [
+        { slug: 'dial_clic', title: 'Clic del dial', desc: 'Pulso corto al girar la rueda paso a paso.' },
+        { slug: 'yugioh_bajar', title: 'Yu-Gi-Oh! · Bajada de LP', desc: 'Ráfaga estilo anime al restar Puntos de Vida o dividir /2.' },
+        { slug: 'yugioh_cero', title: 'Yu-Gi-Oh! · 0 LP', desc: 'Sonido grave de derrota al llegar un jugador a 0 LP.' },
+        { slug: 'magic_dano', title: 'Magic · Daño retro', desc: 'Golpe estilo bloque/sandbox al acumular pérdida de vidas o veneno.' },
+        { slug: 'magic_cura', title: 'Magic · Curación', desc: 'Acorde ascendente suave al recuperar vidas o deshacer daño.' },
+        { slug: 'moneda_dado', title: 'Moneda / Dado / Alerta', desc: 'Efecto al lanzar moneda o dados y aviso de tiempo de ronda.' }
+      ];
+
+      const btnConn = document.getElementById('btn-serial-conn');
+      const btnResetAll = document.getElementById('btn-reset-all');
+      const badge = document.getElementById('serial-badge');
+      const msgEl = document.getElementById('serial-msg');
+      const selVol = document.getElementById('sel-vol');
+      const chkClic = document.getElementById('chk-clic');
+      const listEl = document.getElementById('sound-list');
+
+      let port = null;
+      let reader = null;
+      let writer = null;
+      let readAbort = null;
+      let busy = false;
+      let pendingResolve = null;
+      let pendingReject = null;
+      let cmdTimer = null;
+      let slotState = {};
+      let localAudio = null;
+
+      function setStatus(connected, text) {
+        badge.textContent = connected ? 'Conectado' : 'Desconectado';
+        badge.className = 'pill ' + (connected ? 'pill-on' : 'pill-off');
+        msgEl.textContent = text;
+        btnConn.textContent = connected ? 'Desconectar USB' : 'Conectar Orbe (Audio USB)';
+        selVol.disabled = !connected || busy;
+        chkClic.disabled = !connected || busy;
+        btnResetAll.disabled = !connected || busy;
+        document.querySelectorAll('[data-usb-btn]').forEach((b) => {
+          b.disabled = !connected || busy;
+        });
+      }
+
+      function renderSlots() {
+        listEl.innerHTML = '';
+        for (const s of SLOTS) {
+          const isCustom = Boolean(slotState[s.slug]);
+          const row = document.createElement('div');
+          row.className = 'sound-row';
+          row.innerHTML = `
+            <div class="sound-top">
+              <div class="sound-meta">
+                <div class="sound-title">
+                  <span>${s.title}</span>
+                  <span class="pill ${isCustom ? 'pill-custom' : 'pill-factory'}" id="badge-${s.slug}">
+                    ${isCustom ? 'Personalizado' : 'De fábrica'}
+                  </span>
+                </div>
+                <div class="sound-desc">${s.desc} (<code>${s.slug}.wav</code>)</div>
+              </div>
+              <div class="sound-btns">
+                <button type="button" class="btn-sm" data-play-base="${s.slug}">Escuchar base</button>
+                <button type="button" class="btn-sm" data-usb-btn data-test="${s.slug}" disabled>Probar en Orbe</button>
+                <label class="btn-sm" style="cursor:pointer">
+                  Subir MP3/WAV
+                  <input type="file" accept=".mp3,.wav,.ogg,audio/*" data-upload="${s.slug}" style="display:none" />
+                </label>
+                <button type="button" class="btn-sm btn-danger" data-usb-btn data-reset="${s.slug}" disabled>Restaurar</button>
+              </div>
+            </div>
+            <div class="progress-wrap" id="prog-${s.slug}">
+              <div class="progress-bar"><div class="progress-fill" id="fill-${s.slug}"></div></div>
+              <span id="pct-${s.slug}">0%</span>
+            </div>
+          `;
+          listEl.appendChild(row);
+        }
+        setStatus(Boolean(port), msgEl.textContent);
+      }
+
+      function playBaseAudio(slug) {
+        if (localAudio) {
+          localAudio.pause();
+          localAudio = null;
+        }
+        localAudio = new Audio(`./sonidos/${slug}.wav`);
+        localAudio.play().catch((err) => {
+          msgEl.textContent = 'No se pudo reproducir la muestra en el navegador: ' + err.message;
+        });
+      }
+
+      function resolvePending(line) {
+        if (!pendingResolve) return;
+        clearTimeout(cmdTimer);
+        const res = pendingResolve;
+        const rej = pendingReject;
+        pendingResolve = null;
+        pendingReject = null;
+        if (line.startsWith('@GPAUDIO ERR')) {
+          rej(new Error(line));
+        } else {
+          res(line);
+        }
+      }
+
+      async function readLoop(stream) {
+        const decoder = new TextDecoderStream();
+        readAbort = new AbortController();
+        const piped = stream.pipeTo(decoder.writable, { signal: readAbort.signal }).catch(() => {});
+        reader = decoder.readable.getReader();
+        let buf = '';
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += value;
+            let nl;
+            while ((nl = buf.indexOf('\n')) >= 0) {
+              const line = buf.slice(0, nl).replace(/\r/g, '').trim();
+              buf = buf.slice(nl + 1);
+              if (line.startsWith('@GPAUDIO ')) {
+                resolvePending(line);
+              }
+            }
+          }
+        } catch (_) {
+          // Cierre esperado al desconectar
+        } finally {
+          await piped;
+        }
+      }
+
+      function sendCmd(cmd, timeoutMs = 4000) {
+        if (!writer) return Promise.reject(new Error('Puerto USB no conectado'));
+        if (pendingResolve) return Promise.reject(new Error('Operación USB en curso'));
+        return new Promise((resolve, reject) => {
+          pendingResolve = resolve;
+          pendingReject = reject;
+          cmdTimer = setTimeout(() => {
+            pendingResolve = null;
+            pendingReject = null;
+            reject(new Error('Tiempo de espera agotado para ' + cmd.split(' ')[1]));
+          }, timeoutMs);
+          const bytes = new TextEncoder().encode(cmd + '\n');
+          writer.write(bytes).catch((err) => {
+            clearTimeout(cmdTimer);
+            pendingResolve = null;
+            pendingReject = null;
+            reject(err);
+          });
+        });
+      }
+
+      async function refreshInfo() {
+        const resp = await sendCmd('@GPAUDIO INFO');
+        const jsonIdx = resp.indexOf('{');
+        if (jsonIdx < 0) throw new Error('Respuesta INFO inesperada: ' + resp);
+        const info = JSON.parse(resp.slice(jsonIdx));
+        selVol.value = String(info.vol ?? 2);
+        chkClic.checked = Boolean(info.clic);
+        slotState = info.slots || {};
+        renderSlots();
+        setStatus(true, 'Sincronizado con el Orbe. Elige cualquier sonido para probarlo o cambiarlo.');
+      }
+
+      async function disconnectUsb() {
+        busy = false;
+        if (pendingReject) {
+          clearTimeout(cmdTimer);
+          pendingReject(new Error('USB desconectado'));
+          pendingResolve = null;
+          pendingReject = null;
+        }
+        try { if (readAbort) readAbort.abort(); } catch (_) {}
+        try { if (reader) await reader.cancel(); } catch (_) {}
+        try { if (writer) await writer.close(); } catch (_) {}
+        try { if (port) await port.close(); } catch (_) {}
+        port = null;
+        reader = null;
+        writer = null;
+        readAbort = null;
+        setStatus(false, 'Puerto USB liberado.');
+      }
+
+      async function connectUsb() {
+        if (!('serial' in navigator)) {
+          msgEl.textContent = 'Web Serial requiere Google Chrome, Microsoft Edge u Opera en ordenador.';
+          return;
+        }
+        try {
+          port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200 });
+          writer = port.writable.getWriter();
+          readLoop(port.readable);
+          setStatus(true, 'Conectando con el firmware...');
+          await new Promise((r) => setTimeout(r, 250));
+          await refreshInfo();
+        } catch (err) {
+          await disconnectUsb();
+          setStatus(false, 'Error al conectar: ' + (err.message || err));
+        }
+      }
+
+      function encodeWav16Mono(samples, sampleRate) {
+        const dataLen = samples.length * 2;
+        const buf = new ArrayBuffer(44 + dataLen);
+        const v = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        v.setUint32(4, 36 + dataLen, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true);
+        v.setUint32(24, sampleRate, true);
+        v.setUint32(28, sampleRate * 2, true);
+        v.setUint16(32, 2, true);
+        v.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        v.setUint32(40, dataLen, true);
+        let pos = 44;
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          v.setInt16(pos, s < 0 ? Math.round(s * 32768) : Math.round(s * 32767), true);
+          pos += 2;
+        }
+        return new Uint8Array(buf);
+      }
+
+      function uint8ToBase64(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      async function convertAudioFileToWav(file) {
+        const arrayBuf = await file.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        await ctx.close();
+
+        // Mezcla a mono
+        const len = decoded.length;
+        const sr = decoded.sampleRate;
+        const ch = decoded.numberOfChannels;
+        const mono = new Float32Array(len);
+        for (let c = 0; c < ch; c++) {
+          const data = decoded.getChannelData(c);
+          for (let i = 0; i < len; i++) mono[i] += data[i] / ch;
+        }
+
+        // Recorta silencio inicial (< 1,5 %) para respuesta instantánea al pulsar/girar
+        let start = 0;
+        while (start < len - 1 && Math.abs(mono[start]) < 0.015) start++;
+        const trimmed = mono.subarray(start);
+        const maxFrames = Math.min(trimmed.length, Math.floor(3.8 * sr));
+        if (maxFrames < 32) throw new Error('El archivo está vacío o en silencio.');
+
+        const targetSr = 16000;
+        const outFrames = Math.max(32, Math.min(60800, Math.round((maxFrames / sr) * targetSr)));
+        const offline = new OfflineAudioContext(1, outFrames, targetSr);
+        const srcBuf = offline.createBuffer(1, maxFrames, sr);
+        srcBuf.copyToChannel(trimmed.subarray(0, maxFrames), 0);
+        const node = offline.createBufferSource();
+        node.buffer = srcBuf;
+        node.connect(offline.destination);
+        node.start(0);
+        const rendered = await offline.startRendering();
+        const pcm = rendered.getChannelData(0);
+
+        // Normalización suave a 92 % del pico
+        let peak = 0;
+        for (let i = 0; i < pcm.length; i++) {
+          const a = Math.abs(pcm[i]);
+          if (a > peak) peak = a;
+        }
+        if (peak > 1e-4) {
+          const gain = 0.92 / peak;
+          for (let i = 0; i < pcm.length; i++) pcm[i] *= gain;
+        }
+        return encodeWav16Mono(pcm, targetSr);
+      }
+
+      async function uploadSound(slug, file) {
+        if (!port) {
+          msgEl.textContent = 'Conecta primero el Orbe por USB para subir tu audio.';
+          return;
+        }
+        const prog = document.getElementById('prog-' + slug);
+        const fill = document.getElementById('fill-' + slug);
+        const pct = document.getElementById('pct-' + slug);
+        busy = true;
+        setStatus(true, `Convirtiendo ${file.name} a WAV 16 kHz mono...`);
+        prog.classList.add('active');
+        fill.style.width = '5%';
+        pct.textContent = 'Convirtiendo';
+        try {
+          const wav = await convertAudioFileToWav(file);
+          if (wav.length > 131072) throw new Error('El clip supera 128 KB.');
+          await sendCmd(`@GPAUDIO BEGIN ${slug} ${wav.length}`);
+          const rawStep = 360; // 360 bytes => 480 caracteres Base64 exactos sin relleno intermedio
+          for (let off = 0; off < wav.length; off += rawStep) {
+            const slice = wav.subarray(off, Math.min(wav.length, off + rawStep));
+            const b64 = uint8ToBase64(slice);
+            await sendCmd('@GPAUDIO CHUNK ' + b64, 5000);
+            const p = Math.round(((off + slice.length) / wav.length) * 100);
+            fill.style.width = p + '%';
+            pct.textContent = p + '%';
+          }
+          setStatus(true, 'Guardando en la flash del Orbe...');
+          await sendCmd('@GPAUDIO COMMIT', 8000);
+          await refreshInfo();
+          setStatus(true, `Sonido ${slug} actualizado y reproducido en el Orbe.`);
+        } catch (err) {
+          setStatus(true, 'Error al subir audio: ' + (err.message || err));
+        } finally {
+          busy = false;
+          prog.classList.remove('active');
+          setStatus(Boolean(port), msgEl.textContent);
+        }
+      }
+
+      btnConn.addEventListener('click', () => {
+        if (port) disconnectUsb();
+        else connectUsb();
+      });
+
+      selVol.addEventListener('change', async () => {
+        if (!port || busy) return;
+        try {
+          await sendCmd(`@GPAUDIO CONFIG ${selVol.value} ${chkClic.checked ? 1 : 0}`);
+          setStatus(true, 'Configuración de sonido guardada en el Orbe.');
+        } catch (err) {
+          setStatus(true, 'Error: ' + err.message);
+        }
+      });
+
+      chkClic.addEventListener('change', async () => {
+        if (!port || busy) return;
+        try {
+          await sendCmd(`@GPAUDIO CONFIG ${selVol.value} ${chkClic.checked ? 1 : 0}`);
+          setStatus(true, 'Preferencia de clic del dial guardada.');
+        } catch (err) {
+          setStatus(true, 'Error: ' + err.message);
+        }
+      });
+
+      btnResetAll.addEventListener('click', async () => {
+        if (!port || busy) return;
+        try {
+          busy = true;
+          setStatus(true, 'Restaurando todos los sonidos de fábrica...');
+          await sendCmd('@GPAUDIO RESET ALL', 6000);
+          await refreshInfo();
+        } catch (err) {
+          setStatus(true, 'Error: ' + err.message);
+        } finally {
+          busy = false;
+          setStatus(Boolean(port), msgEl.textContent);
+        }
+      });
+
+      listEl.addEventListener('click', async (ev) => {
+        const playSlug = ev.target.getAttribute('data-play-base');
+        if (playSlug) {
+          playBaseAudio(playSlug);
+          return;
+        }
+        const testSlug = ev.target.getAttribute('data-test');
+        if (testSlug && port && !busy) {
+          try {
+            if (selVol.value === '0') {
+              msgEl.textContent = 'Volumen en SILENCIO: sube el volumen para escucharlo en el altavoz.';
+            }
+            await sendCmd('@GPAUDIO TEST ' + testSlug);
+          } catch (err) {
+            setStatus(true, 'Error al probar sonido: ' + err.message);
+          }
+          return;
+        }
+        const resetSlug = ev.target.getAttribute('data-reset');
+        if (resetSlug && port && !busy) {
+          try {
+            busy = true;
+            await sendCmd('@GPAUDIO RESET ' + resetSlug, 5000);
+            await refreshInfo();
+          } catch (err) {
+            setStatus(true, 'Error al restaurar: ' + err.message);
+          } finally {
+            busy = false;
+            setStatus(Boolean(port), msgEl.textContent);
+          }
+        }
+      });
+
+      listEl.addEventListener('change', (ev) => {
+        const slug = ev.target.getAttribute('data-upload');
+        if (!slug || !ev.target.files || !ev.target.files[0]) return;
+        const file = ev.target.files[0];
+        ev.target.value = '';
+        uploadSound(slug, file);
+      });
+
+      renderSlots();
+    })();
+  </script>
 </body>
 </html>

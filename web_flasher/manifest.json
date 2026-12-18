@@ -1,6 +1,6 @@
 {
   "name": "Orbe · Game Pong Edition (JC3636K718C-I-Y1)",
-  "version": "0.85.0-gamepong",
+  "version": "0.85.0-gamepong-v2",
   "new_install_prompt_erase": true,
   "builds": [
     {

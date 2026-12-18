@@ -174,6 +174,11 @@
 #include "src/ui/aviso_marcador.h"
 #include "src/ui/vista_ruleta.h"
 #include "src/ui/vista_tirada.h"
+#include "src/app/duelo_yugioh.h"
+#include "src/app/sonido_config.h"
+#include "src/hw/audio.h"
+#include "src/ui/gestor_yugioh.h"
+#include "src/ui/vista_yugioh.h"
 
 // El juego con el que se juega (paso 48.5): el activo del catálogo, leído de su fichero
 // de LittleFS en setup() (cargar_juego_activo()). Estático y para siempre: el gestor, la
@@ -230,6 +235,23 @@ static VistaSplash vista_splash;
 static constexpr uint32_t SPLASH_MS = 1800;
 static bool s_en_splash = false;
 static uint32_t s_splash_desde = 0;
+
+// Modo raíz All-in-One Game Pong (Hub, Magic/Multijuego y Yu-Gi-Oh! TCG) + Audio PCM5100A.
+enum class ModoRaiz : uint8_t { Hub = 0, Magic = 1, Yugioh = 2 };
+static ModoRaiz s_modo = ModoRaiz::Hub;
+static HubGamePong s_hub(0);
+static GestorYugioh s_yugioh(aleatorio_u32);
+static VistaYugioh vista_yugioh;
+static ConfigSonido s_sonido;
+static GuardadoDiferido diferido_ygo;
+static Espera espera_audio_magic(650);
+static bool s_audio_magic_pendiente = false;
+static bool s_audio_magic_malo = false;
+static constexpr const char *ALMACEN_CLAVE_SONIDO = "sonido_gp";
+static constexpr const char *ALMACEN_CLAVE_MODO_GP = "modo_gp";
+static constexpr const char *ALMACEN_CLAVE_YUGIOH = "yugioh_gp";
+// Estado de subida USB @GPAUDIO de archivos WAV personalizados.
+static bool s_gp_subiendo = false;
 // Los colores de la interfaz (src/ui/tema). Solo hay el oscuro; un modo claro sería
 // apuntar aquí a otro Tema.
 static const Tema &tema = tema_oscuro();
@@ -376,7 +398,7 @@ static uint32_t s_tactil_fallos = 0;
 // Las pantallas de LVGL (una por vista) y cuál se ve ahora (ver cargar_vista()). Aquí,
 // antes de la primera función: el IDE pone ahí los prototipos que genera, y el de
 // vista_de_partida() ya nombra este tipo.
-enum class VistaCargada { Ninguna, Splash, Mesa, Lista, Foco, Pagina, Tirada, Ruleta, Historial };
+enum class VistaCargada { Ninguna, Splash, Mesa, Lista, Foco, Pagina, Tirada, Ruleta, Historial, Yugioh };
 static VistaCargada s_vista_cargada = VistaCargada::Ninguna;
 
 // Escribe la celda actual de la rejilla, p. ej. "JUGADOR 2 VENENO: 0", entre prefijo y
@@ -431,6 +453,19 @@ static void cargar_vista() {
   VistaCargada v = VistaCargada::Pagina;
   if (s_en_splash) {
     v = VistaCargada::Splash;
+  } else if (s_modo == ModoRaiz::Hub) {
+    v = VistaCargada::Pagina;
+  } else if (s_modo == ModoRaiz::Yugioh) {
+    switch (s_yugioh.pantalla()) {
+      case PantallaYgo::MenuModo:
+      case PantallaYgo::ConfirmarReset: v = VistaCargada::Pagina; break;
+      case PantallaYgo::Moneda:
+      case PantallaYgo::DadoD6: v = VistaCargada::Tirada; break;
+      case PantallaYgo::LpDual:
+      case PantallaYgo::Reloj:
+      case PantallaYgo::Historial:
+      case PantallaYgo::Contadores: v = VistaCargada::Yugioh; break;
+    }
   } else {
     // SIN JUEGOS es una página más (vista_pagina), y el gestor se queda en el menú.
     switch (s_sin_juegos ? Pantalla::MenuPrincipal : gestor.pantalla()) {
@@ -472,6 +507,7 @@ static void cargar_vista() {
     case VistaCargada::Tirada: vista_tirada.cargar(); break;
     case VistaCargada::Ruleta: vista_ruleta.cargar(); break;
     case VistaCargada::Historial: vista_historial.cargar(); break;
+    case VistaCargada::Yugioh: vista_yugioh.cargar(); break;
     case VistaCargada::Pagina:
     case VistaCargada::Ninguna: vista_pagina.cargar(); break;
   }
@@ -592,6 +628,48 @@ static void mostrar_partida() {
 // Pasa a la vista de la pantalla actual lo que tiene que pintar. Solo a la que se ve:
 // las otras, al volver a ellas, comparan con lo último que pintaron y se ponen al día.
 static void mostrar_vista() {
+  if (s_modo != ModoRaiz::Magic) {
+    vista_radial.ocultar();
+    vista_selector.ocultar();
+    vista_aviso.ocultar();
+  }
+  if (s_modo == ModoRaiz::Hub) {
+    vista_pagina.poner_marca(!s_en_splash);
+    vista_pagina.mostrar(s_hub.pagina(s_sonido), tema);
+    vista_pagina.mostrar_grafica(GraficaPartida{}, tema);
+    return;
+  }
+  if (s_modo == ModoRaiz::Yugioh) {
+    switch (s_yugioh.pantalla()) {
+      case PantallaYgo::MenuModo:
+      case PantallaYgo::ConfirmarReset:
+        vista_pagina.poner_marca(s_yugioh.pantalla() == PantallaYgo::MenuModo);
+        vista_pagina.mostrar(s_yugioh.pagina(), tema);
+        vista_pagina.mostrar_grafica(GraficaPartida{}, tema);
+        break;
+      case PantallaYgo::Moneda: {
+        const uint32_t ahora = millis();
+        const TextosTirada final = s_yugioh.textos_tirada(animacion.activa());
+        vista_tirada.mostrar(tirada_fotograma(final, animacion.fotograma(ahora)), tema);
+        vista_tirada.mostrar_pose(pose_moneda(animacion, ahora, s_yugioh.moneda_resultado()), tema);
+        break;
+      }
+      case PantallaYgo::DadoD6: {
+        const uint32_t ahora = millis();
+        const TextosTirada final = s_yugioh.textos_tirada(animacion.activa());
+        vista_tirada.mostrar(tirada_fotograma(final, animacion.fotograma(ahora)), tema);
+        vista_tirada.mostrar_pose(pose_dado(animacion, ahora, s_yugioh.dado_actual()), tema);
+        break;
+      }
+      case PantallaYgo::LpDual:
+      case PantallaYgo::Reloj:
+      case PantallaYgo::Historial:
+      case PantallaYgo::Contadores:
+        vista_yugioh.mostrar(s_yugioh.estado_vista(), tema);
+        break;
+    }
+    return;
+  }
   // SIN JUEGOS (paso 48.6): la única página, en el idioma de los ajustes.
   if (s_sin_juegos) {
     vista_pagina.poner_marca(!s_en_splash);
@@ -1053,6 +1131,18 @@ static void informar_partidas() {
 
 static void mostrar_bateria() {
   if (!lvgl_listo) return;
+  if (s_modo == ModoRaiz::Hub) {
+    vista_bateria.mostrar(medidor_bateria.estado(), s_en_splash,
+                          !s_en_splash && gestor.ajustes_en_edicion().bateria_porcentaje, tema);
+    return;
+  }
+  if (s_modo == ModoRaiz::Yugioh) {
+    const PantallaYgo py = s_yugioh.pantalla();
+    const bool oculta = s_en_splash || py == PantallaYgo::LpDual || py == PantallaYgo::Contadores;
+    vista_bateria.mostrar(medidor_bateria.estado(), oculta,
+                          !oculta && gestor.ajustes_en_edicion().bateria_porcentaje, tema);
+    return;
+  }
   // En la partida y en el menú radial (paso 57: su centro enseña la batería), abajo nada.
   // En DADO, MONEDA y QUIÉN EMPIEZA (paso 74.1), solo la crítica: sin %, formato_bateria()
   // enseña únicamente el aviso (bateria_en_pantalla()).
@@ -1233,6 +1323,51 @@ static NombresGuardados leer_nombres() {
 // Con cuántas vidas empieza una partida con c: el inicio del contador principal.
 static int vidas_inicio(const ConfigPartida &c) {
   return config_contador_inicio(s_juego.def, c, juego_principal(s_juego.def));
+}
+
+static void guardar_sonido() {
+  uint8_t bytes[4];
+  sonido_config_serializar(s_sonido, bytes);
+  guardar_clave(ALMACEN_CLAVE_SONIDO, "sonido", bytes, sizeof bytes);
+}
+
+static void cargar_sonido() {
+  uint8_t bytes[4];
+  if (almacen_leer(ALMACEN_CLAVE_SONIDO, bytes, sizeof bytes) &&
+      sonido_config_deserializar(bytes, sizeof bytes, s_sonido)) {
+    log_info("sonido", "vol %u, clic %s", (unsigned)s_sonido.volumen,
+             s_sonido.clic_dial ? "SI" : "NO");
+  } else {
+    s_sonido = ConfigSonido{};
+  }
+  audio_configurar(s_sonido);
+}
+
+static void guardar_modo_gp(int opcion) {
+  const uint8_t v = (opcion == 1) ? 1u : 0u;
+  guardar_clave(ALMACEN_CLAVE_MODO_GP, "modo_gp", &v, 1);
+}
+
+static int cargar_modo_gp() {
+  uint8_t v = 0;
+  if (almacen_leer(ALMACEN_CLAVE_MODO_GP, &v, 1) && v <= 1) return static_cast<int>(v);
+  return 0;
+}
+
+static void guardar_yugioh() {
+  uint8_t bytes[YGO_GUARDADO_TAM];
+  s_yugioh.duelo().serializar(bytes);
+  guardar_clave(ALMACEN_CLAVE_YUGIOH, "yugioh", bytes, sizeof bytes);
+}
+
+static void cargar_yugioh(uint32_t ahora_ms) {
+  uint8_t bytes[YGO_GUARDADO_TAM];
+  if (almacen_leer(ALMACEN_CLAVE_YUGIOH, bytes, sizeof bytes) &&
+      s_yugioh.duelo().deserializar(bytes, sizeof bytes, ahora_ms)) {
+    log_info("yugioh", "duelo %ld/%ld LP (%u-%u)", static_cast<long>(s_yugioh.duelo().lp(0)),
+             static_cast<long>(s_yugioh.duelo().lp(1)),
+             (unsigned)s_yugioh.duelo().victorias(0), (unsigned)s_yugioh.duelo().victorias(1));
+  }
 }
 
 // Guarda los ajustes de la pantalla en la flash y lo cuenta por el Serial, como
@@ -2027,6 +2162,7 @@ void setup() {
   // no haya ninguno) y de si había partida, y el brillo con el que se enciende la luz, de
   // los ajustes guardados.
   iniciar_juegos_fs();
+  if (!audio_iniciar()) log_warn("audio", "audio_iniciar: fallo");
   sembrar_juego_inicial();
   limpiar_scrolls(construir_catalogo());   // 0.78.0: los de juegos que ya no están, fuera
   cargar_juego_activo();
@@ -2034,6 +2170,10 @@ void setup() {
   iniciar_protocolo();   // paso 66, también en la PSRAM
   informar_partidas();
   cargar_guardado();
+  cargar_sonido();
+  cargar_yugioh(millis());
+  s_hub.elegir_inicio(cargar_modo_gp());
+  s_modo = (reinicio_propio || s_sin_juegos) ? ModoRaiz::Magic : ModoRaiz::Hub;
   // Después de crear el gestor (cargar_guardado() lo crea otra vez: paso 60, el puntero se
   // pierde con él).
   gestor.usar_historial(&s_historial);
@@ -2098,6 +2238,16 @@ void setup() {
   if (!vista_historial.iniciar()) {
     log_error("vista", "vista_historial.iniciar: fallo (LVGL sin memoria)");
   }
+  if (!vista_yugioh.iniciar()) {
+    log_error("vista", "vista_yugioh.iniciar: fallo (LVGL sin memoria)");
+  } else {
+    uint8_t *ygo_trab = static_cast<uint8_t *>(psram_pedir(6464));
+    uint8_t *ygo_orig = static_cast<uint8_t *>(psram_pedir(16320));
+    uint8_t *ygo_dest = static_cast<uint8_t *>(psram_pedir(16320));
+    if (ygo_trab != nullptr && ygo_orig != nullptr && ygo_dest != nullptr) {
+      vista_yugioh.preparar_giro_j2(ygo_trab, 6464, ygo_orig, 16320, ygo_dest, 16320);
+    }
+  }
   // Antes que la batería y el anillo de mantener (van encima de él en lv_layer_top()).
   if (!vista_radial.iniciar()) log_error("vista", "vista_radial.iniciar: fallo (LVGL sin memoria)");
   // Paso 69.3: tras el radial y, como él, antes de la batería y el anillo de mantener.
@@ -2121,6 +2271,7 @@ void setup() {
   receptor.escuchar(vista_tirada.pantalla());
   receptor.escuchar(vista_ruleta.pantalla());
   receptor.escuchar(vista_historial.pantalla());
+  receptor.escuchar(vista_yugioh.pantalla());
   if (!reinicio_propio && vista_splash.pantalla() != nullptr) {
     s_en_splash = true;
     vista_splash.mostrar(tema);
@@ -2783,6 +2934,93 @@ static void vibrar(Vibracion v) {
   }
 }
 
+static void vibrar_ygo(VibracionYgo v) {
+  switch (v) {
+    case VibracionYgo::Clic: vibrar(Vibracion::Clic); break;
+    case VibracionYgo::Doble: vibrar(Vibracion::Doble); break;
+    case VibracionYgo::Larga: vibrar(Vibracion::Larga); break;
+    case VibracionYgo::Ninguna: break;
+  }
+}
+
+static void sonar_ygo(SonidoCueYgo s) {
+  switch (s) {
+    case SonidoCueYgo::ClicDial: audio_reproducir(SonidoId::DialClic); break;
+    case SonidoCueYgo::BajadaLp: audio_reproducir(SonidoId::YugiohBajar); break;
+    case SonidoCueYgo::CeroLp: audio_reproducir(SonidoId::YugiohCero); break;
+    case SonidoCueYgo::CurarLp: audio_reproducir(SonidoId::MagicCura); break;
+    case SonidoCueYgo::MonedaDado:
+    case SonidoCueYgo::Alerta: audio_reproducir(SonidoId::MonedaDado); break;
+    case SonidoCueYgo::Ninguno: break;
+  }
+}
+
+static void flush_audio_magic() {
+  if (!s_audio_magic_pendiente) return;
+  audio_reproducir(s_audio_magic_malo ? SonidoId::MagicDano : SonidoId::MagicCura);
+  s_audio_magic_pendiente = false;
+  espera_audio_magic.cancelar();
+}
+
+static void aplicar_hub(const Entrada &e) {
+  const ReaccionHub r = s_hub.atender(e, s_sonido);
+  if (r.sonido_cambiado) {
+    audio_configurar(s_sonido);
+    guardar_sonido();
+  }
+  vibrar_ygo(r.vibracion);
+  sonar_ygo(r.sonido);
+  if (r.accion == AccionHub::AbrirMagic) {
+    guardar_modo_gp(0);
+    s_modo = ModoRaiz::Magic;
+    cargar_vista();
+    mostrar_bateria();
+    mostrar_vista();
+    return;
+  }
+  if (r.accion == AccionHub::AbrirYugioh) {
+    guardar_modo_gp(1);
+    s_modo = ModoRaiz::Yugioh;
+    s_yugioh.volver_a_lp();
+    cargar_vista();
+    mostrar_bateria();
+    mostrar_vista();
+    return;
+  }
+  if (r.repintar) mostrar_vista();
+}
+
+static void ejecutar_yugioh(const ReaccionYgo &r) {
+  if (r.cancelar_animacion) animacion.cancelar();
+  if (r.animar_tirada) animacion.empezar(millis(), RitmoTirada::Frenando);
+  vibrar_ygo(r.vibracion);
+  sonar_ygo(r.sonido);
+  if (r.accion == AccionYgo::IrAlHub) {
+    animacion.cancelar();
+    if (diferido_ygo.pendiente()) {
+      diferido_ygo.cancelar();
+      guardar_yugioh();
+    }
+    s_hub.elegir_inicio(1);
+    s_modo = ModoRaiz::Hub;
+    cargar_vista();
+    mostrar_bateria();
+    mostrar_vista();
+    return;
+  }
+  if (r.pantalla_cambiada) {
+    cargar_vista();
+    mostrar_bateria();
+  }
+  if (r.repintar || r.pantalla_cambiada) mostrar_vista();
+  if (r.guardar_ya) {
+    diferido_ygo.cancelar();
+    guardar_yugioh();
+  } else if (r.guardar_diferido) {
+    diferido_ygo.marcar(millis());
+  }
+}
+
 static void ejecutar(const Reaccion &r, Pantalla antes, const Entrada *e);
 static void responder_ble(RespuestaBle respuesta);
 static void directo_tirada();
@@ -2796,6 +3034,14 @@ static void cambiar_de_juego();
 static void borrar_juego_en_placa();
 
 static void aplicar(const Entrada &e) {
+  if (s_modo == ModoRaiz::Hub) {
+    aplicar_hub(e);
+    return;
+  }
+  if (s_modo == ModoRaiz::Yugioh) {
+    ejecutar_yugioh(s_yugioh.atender(e, millis()));
+    return;
+  }
   // Ya se va a reiniciar con otro juego (pasos 48.9 y 48.10): lo que llegue en esos
   // REINICIO_ESPERA_MS no cambia nada (la pregunta se queda en CAMBIAR o BORRAR hasta el
   // reinicio).
@@ -2807,6 +3053,18 @@ static void aplicar(const Entrada &e) {
     reiniciar_para_jugar("Juego: se reinicia para jugar con el recibido (toque)");
     return;
   }
+  if (!s_sin_juegos && gestor.pantalla() == Pantalla::MenuPrincipal &&
+      e.tipo == TipoEntrada::PulsacionLarga) {
+    flush_audio_magic();
+    s_hub.elegir_inicio(0);
+    s_modo = ModoRaiz::Hub;
+    vibrar(Vibracion::Doble);
+    cargar_vista();
+    mostrar_bateria();
+    mostrar_vista();
+    return;
+  }
+  if (s_audio_magic_pendiente && e.tipo != TipoEntrada::Rueda) flush_audio_magic();
   gestor.tic(millis());   // paso 59: el "ahora" de lo que haga la entrada
   const Pantalla antes = gestor.pantalla();   // para el Serial: de dónde se viene
   const TipoDado dado_antes = gestor.dado();  // para saber si se ha cambiado de dado
@@ -2814,6 +3072,9 @@ static void aplicar(const Entrada &e) {
   if (antes == Pantalla::Radial) nombre_radial(s_radial_ejecutado);   // lo que ejecutaría
   s_arrastre_antes = gestor.arrastre().activo();   // para el Serial (paso 58)
   const Reaccion r = gestor.atender(e);
+  if (e.tipo == TipoEntrada::Rueda && r.vibracion == Vibracion::Clic) {
+    audio_reproducir(SonidoId::DialClic);
+  }
 
   // Una tirada empieza la animación (o la vuelve a empezar, si se toca a mitad: el
   // resultado nuevo ya está decidido). Salir de la pantalla o cambiar de dado la cancela:
@@ -2823,6 +3084,7 @@ static void aplicar(const Entrada &e) {
   if (r.tirada) {
     // El dado rueda y la moneda gira, y los dos frenan (ver animacion_tirada.h).
     animacion.empezar(millis(), RitmoTirada::Frenando);
+    audio_reproducir(SonidoId::MonedaDado);
     directo_tirada();   // el directo lo sabe ya, sin esperar a que caiga
   } else if (r.pantalla_cambiada || gestor.dado() != dado_antes || gestor.dados() != dados_antes) {
     animacion.cancelar();
@@ -2849,9 +3111,27 @@ static void aplicar(const Entrada &e) {
   // El cambio acumulado: cada giro en la partida (también contra un tope) vuelve a contar
   // CAMBIO_ACUMULADO_MS. Si el gestor ya no tiene cambio (otra entrada lo ha olvidado, o los
   // giros se anulan), no hay nada que olvidar.
-  if (r.cambio_acumulado) espera_cambio.empezar(millis());
+  if (r.cambio_acumulado) {
+    espera_cambio.empezar(millis());
+    if (gestor.cambio() != 0) {
+      const int idx = gestor.navegacion().contador().indice;
+      const DefinicionJuego &def = gestor.partida().definicion();
+      s_audio_magic_malo = (idx >= 0 && idx < def.n_contadores)
+                               ? formato_cambio_malo(def.contadores[idx], gestor.cambio())
+                               : (gestor.cambio() < 0);
+      s_audio_magic_pendiente = true;
+      espera_audio_magic.empezar(millis());
+    } else {
+      s_audio_magic_pendiente = false;
+      espera_audio_magic.cancelar();
+    }
+  }
   // Paso 70.6: las cápsulas de una marca también cuentan CAMBIO_ACUMULADO_MS.
-  if (gestor.cambio() == 0 && !gestor.capsulas_marca()) espera_cambio.cancelar();
+  if (gestor.cambio() == 0 && !gestor.capsulas_marca()) {
+    espera_cambio.cancelar();
+    s_audio_magic_pendiente = false;
+    espera_audio_magic.cancelar();
+  }
 
   ejecutar(r, antes, &e);
 }
@@ -2998,15 +3278,45 @@ static void atender_fin() {
 // Quita el modo del pie de HISTORIAL (paso 60) HISTORIAL_MODO_MS después de tocar.
 static void atender_historial_modo() {
   if (!espera_historial.toca(millis())) return;
-  if (gestor.pantalla() == Pantalla::Historial) mostrar_vista();
+  if (s_modo == ModoRaiz::Magic && gestor.pantalla() == Pantalla::Historial) mostrar_vista();
 }
 
 static void atender_cambio() {
   if (!espera_cambio.toca(millis())) return;
   gestor.olvidar_cambio();
-  if (gestor.pantalla() == Pantalla::Partida || gestor.pantalla() == Pantalla::Radial ||
-      gestor.pantalla() == Pantalla::Selector) {
+  if (s_modo == ModoRaiz::Magic &&
+      (gestor.pantalla() == Pantalla::Partida || gestor.pantalla() == Pantalla::Radial ||
+       gestor.pantalla() == Pantalla::Selector)) {
     mostrar_vista();
+  }
+}
+
+static void atender_audio_magic() {
+  if (!espera_audio_magic.toca(millis())) return;
+  flush_audio_magic();
+}
+
+static void atender_yugioh_tic() {
+  const uint32_t ahora = millis();
+  if (s_modo != ModoRaiz::Yugioh) {
+    if (s_yugioh.duelo().reloj_corriendo()) {
+      const EventoRelojYgo ev = s_yugioh.duelo().reloj_tic(ahora);
+      if (ev.aviso_cero) {
+        vibrar_ygo(VibracionYgo::Larga);
+        sonar_ygo(SonidoCueYgo::Alerta);
+        diferido_ygo.cancelar();
+        guardar_yugioh();
+      } else if (ev.aviso_5min) {
+        vibrar_ygo(VibracionYgo::Larga);
+        sonar_ygo(SonidoCueYgo::Alerta);
+      }
+    }
+    return;
+  }
+  const ReaccionYgo r = s_yugioh.tic(ahora);
+  if (r.sonido != SonidoCueYgo::Ninguno || r.vibracion != VibracionYgo::Ninguna || r.repintar ||
+      r.guardar_ya || r.guardar_diferido) {
+    ejecutar_yugioh(r);
   }
 }
 
@@ -3026,6 +3336,7 @@ static void atender_bloqueo_fin() {
 // compara con millis().
 static void atender_recibido() {
   if (!espera_recibido.toca(millis())) return;
+  if (s_modo != ModoRaiz::Magic) return;
   if (s_reiniciar_tras_recibido) {
     reiniciar_para_jugar("Juego: se reinicia para jugar con el recibido");
     return;
@@ -3041,8 +3352,8 @@ static void atender_recibido() {
 // con el radial abierto y la luz encendida (apagada, no se ve, y así no la despierta).
 static uint32_t s_turno_segundo = 0xFFFFFFFFu;
 static void atender_reloj_radial() {
-  if (s_sin_juegos || gestor.pantalla() != Pantalla::Radial || !gestor.turnos().empezado() ||
-      inactividad.estado() == EstadoLuz::Apagada) {
+  if (s_modo != ModoRaiz::Magic || s_sin_juegos || gestor.pantalla() != Pantalla::Radial ||
+      !gestor.turnos().empezado() || inactividad.estado() == EstadoLuz::Apagada) {
     return;
   }
   const uint32_t s = gestor.turnos().turno_ms(gestor.ahora()) / 1000u;
@@ -3054,7 +3365,7 @@ static void atender_reloj_radial() {
 // Paso 70.4: quita el aviso de un marcador AVISO_MARCADOR_MS después de enseñarlo, y repinta el
 // botón cuando le toca enseñar otro estado (con dos con valor, cada CENTRO_ESTADO_MS).
 static void atender_estado() {
-  if (s_sin_juegos || gestor.pantalla() != Pantalla::Partida ||
+  if (s_modo != ModoRaiz::Magic || s_sin_juegos || gestor.pantalla() != Pantalla::Partida ||
       inactividad.estado() == EstadoLuz::Apagada) {
     espera_aviso.toca(millis());
     return;
@@ -3068,7 +3379,7 @@ static void atender_estado() {
 // (o la alternancia de la batería crítica). No espera nunca: compara con millis().
 static void atender_turno() {
   if (!espera_turno.toca(millis())) return;
-  if (!s_sin_juegos &&
+  if (s_modo == ModoRaiz::Magic && !s_sin_juegos &&
       (gestor.pantalla() == Pantalla::Partida || gestor.pantalla() == Pantalla::Radial ||
        gestor.pantalla() == Pantalla::Selector)) {
     mostrar_vista();
@@ -3086,7 +3397,9 @@ static void atender_alerta() {
                       centro_alerta(medidor_bateria.estado(), millis());
   if (alerta == s_alerta) return;
   s_alerta = alerta;
-  if (!s_sin_juegos && gestor.pantalla() == Pantalla::Partida) mostrar_vista();
+  if (s_modo == ModoRaiz::Magic && !s_sin_juegos && gestor.pantalla() == Pantalla::Partida) {
+    mostrar_vista();
+  }
 }
 
 // Lleva la animación del dado o la moneda: en cada fotograma nuevo pinta el valor falso
@@ -3095,6 +3408,25 @@ static void atender_alerta() {
 // sigue atendiendo la rueda y el táctil mientras tanto.
 static void atender_animacion() {
   const uint32_t ahora = millis();
+  if (s_modo == ModoRaiz::Yugioh) {
+    if (s_yugioh.pantalla() != PantallaYgo::Moneda &&
+        s_yugioh.pantalla() != PantallaYgo::DadoD6) {
+      return;
+    }
+    if (animacion.termina(ahora)) {
+      mostrar_vista();
+      vibrar_ygo(VibracionYgo::Doble);
+    } else if (animacion.fotograma_nuevo(ahora)) {
+      mostrar_vista();
+      vibrar_ygo(VibracionYgo::Clic);
+    } else if (animacion.termina_remate(ahora)) {
+      mostrar_vista();
+    } else if (animacion.activa() || animacion.rematando()) {
+      mostrar_vista();
+    }
+    return;
+  }
+  if (s_modo != ModoRaiz::Magic) return;
   if (animacion.termina(ahora)) {
     // Desde ahora se ve: entra en el pie (las últimas) y, si se vuelve a tocar, queda ahí. Si
     // se vuelve a tocar antes de llegar aquí, la nueva la sustituye (el gestor lo explica).
@@ -3121,6 +3453,7 @@ static void atender_animacion() {
 // rayas solo durante el remate: lo decide pose_ruleta()), da el doble toque y lo cuenta
 // ("Sorteo: J3 (de 4)"); al acabar el remate, lo pinta en reposo (sin rayas, con el anillo entero).
 static void atender_animacion_ruleta() {
+  if (s_modo != ModoRaiz::Magic) return;
   const uint32_t ahora = millis();
   if (animacion_ruleta.termina(ahora)) {
     gestor.sorteo_visto();
@@ -3152,7 +3485,7 @@ static void atender_rueda() {
     return;
   }
   // En SIN JUEGOS no hay nada que mover: el giro solo cuenta como actividad (la luz).
-  if (s_sin_juegos) return;
+  if (s_modo == ModoRaiz::Magic && s_sin_juegos) return;
   Entrada e{TipoEntrada::Rueda};
   e.pasos = pasos;
   aplicar(e);
@@ -3181,7 +3514,7 @@ static void atender_tactil() {
   // las encola; aquí solo las recogemos, de la más antigua a la más nueva. En SIN JUEGOS
   // se tiran: el toque ya ha contado como actividad, y no hay nada que tocar.
   while (receptor.tomar(e)) {
-    if (!s_sin_juegos) aplicar(e);
+    if (s_modo != ModoRaiz::Magic || !s_sin_juegos) aplicar(e);
   }
   // Lo que el receptor ha tirado (paso 53.8): para ajustar el umbral con toques de verdad.
   Descarte d;
@@ -3453,24 +3786,26 @@ static void atender_sueno() {
   c.listo = listo;
   c.apagada = inactividad.estado() == EstadoLuz::Apagada;
   c.apagada_desde_ms = s_apagada_desde;
-  c.guardado_pendiente = diferido.pendiente();
+  c.guardado_pendiente = diferido.pendiente() || diferido_ygo.pendiente();
   // Cualquier cuenta atrás o la animación de la tirada: dormida no avanzarían. También
   // el panel saliendo de SLPIN (falta acabar de encenderlo, atender_luz()) y el asiento
   // del ADC antes de leer la batería (atender_bateria()).
   c.espera_pendiente = espera_fin.pendiente() || bloqueo_fin.pendiente() ||
-                       espera_cambio.pendiente() || animacion.activa() ||
-                       animacion.rematando() || animacion_ruleta.activa() ||
-                       animacion_ruleta.rematando() || s_estado_panel == EstadoPanel::Saliendo ||
+                       espera_cambio.pendiente() || espera_audio_magic.pendiente() ||
+                       animacion.activa() || animacion.rematando() ||
+                       animacion_ruleta.activa() || animacion_ruleta.rematando() ||
+                       s_estado_panel == EstadoPanel::Saliendo ||
                        espera_adc.pendiente() || espera_reinicio.pendiente() ||
                        espera_recibido.pendiente() || espera_turno.pendiente() ||
                        espera_aviso.pendiente() ||   // paso 70.4
+                       (s_modo == ModoRaiz::Yugioh && s_yugioh.necesita_despertar_luz()) ||
+                       s_gp_subiendo ||
                        s_trabajo.ocupado();   // Scrolls: con la impresora a medias
   // Enlazada (aceptada o no: mientras se pregunta también) no duerme (paso 77). Sin enlace, sí:
   // y dormida no se anuncia (atender_ble(): s_usb_suelto).
   c.bluetooth = s_ble_enlazado;
-  // Con el motor sonando, no: el STANDBY de la háptica entra en atender_haptica(), que
-  // con la placa dormida no correría (el chip se quedaría despierto hasta despertarla).
-  c.vibrando = haptica_ocupada();
+  // Con el motor sonando o audio I2S activo, no dormir (STANDBY / PIN_DAC_MUTE).
+  c.vibrando = haptica_ocupada() || audio_ocupado();
   // Se despierta por nivel bajo: con una línea ya baja despertaría al momento, y un paso
   // contado sin recoger se quedaría ahí hasta el próximo despertar.
   c.rueda_en_reposo = rueda_en_reposo();
@@ -3939,7 +4274,7 @@ static void atender_mantener() {
 // También el de IMPRIMIENDO hasta que conecta y el de DISPOSITIVO › IMPRESORA buscando (Scrolls,
 // fases 4 y 5): girar() no hace nada si la página que se ve no lo lleva.
 static void atender_giro() {
-  if (s_sin_juegos) return;
+  if (s_modo != ModoRaiz::Magic || s_sin_juegos) return;
   const Pantalla p = gestor.pantalla();
   if (p != Pantalla::Cambiando && p != Pantalla::Imprimiendo && p != Pantalla::Dispositivo) return;
   vista_pagina.girar(millis() - s_giro_desde);
@@ -3950,7 +4285,7 @@ static void atender_giro() {
 // el corte), y la vista solo repinta al cambiar de grado. Como el giro, sin lv_anim: nada que
 // borrar al salir (la página siguiente no lleva plazo y el anillo vuelve a ser el de siempre).
 static void atender_plazo_ble() {
-  if (s_sin_juegos || gestor.pantalla() != Pantalla::Conectar) return;
+  if (s_modo != ModoRaiz::Magic || s_sin_juegos || gestor.pantalla() != Pantalla::Conectar) return;
   vista_pagina.plazo(s_enlace.fraccion_restante(millis()));
 }
 
@@ -5189,6 +5524,179 @@ static void directo_sorteo(int elegido) {
   if (s_protocolo != nullptr) s_protocolo->evento_sorteo(elegido);
 }
 
+static constexpr size_t GP_LINEA_MAX = 768;
+static char s_gp_linea[GP_LINEA_MAX];
+static size_t s_gp_len = 0;
+static bool s_gp_modo_linea = false;
+static bool s_gp_linea_determinada = false;
+static bool s_gp_desborde = false;
+
+static uint8_t *s_gp_wav_buf = nullptr;
+static size_t s_gp_wav_esperado = 0;
+static size_t s_gp_wav_recibido = 0;
+static SonidoId s_gp_wav_id = SonidoId::DialClic;
+
+static void gp_cancelar_subida() {
+  if (s_gp_wav_buf != nullptr) {
+    psram_soltar(s_gp_wav_buf);
+    s_gp_wav_buf = nullptr;
+  }
+  s_gp_wav_esperado = 0;
+  s_gp_wav_recibido = 0;
+  s_gp_subiendo = false;
+}
+
+static void gp_responder(const char *msg) {
+  if (msg == nullptr) return;
+  Serial.write(reinterpret_cast<const uint8_t *>(msg), strlen(msg));
+  Serial.write('\n');
+}
+
+static void atender_comando_gpaudio(const char *linea) {
+  if (linea == nullptr) return;
+  if (strncmp(linea, "@GPAUDIO ", 9) != 0) {
+    gp_responder("@GPAUDIO ERR CMD");
+    return;
+  }
+  const char *arg = linea + 9;
+  while (*arg == ' ') arg++;
+
+  if (strcmp(arg, "INFO") == 0) {
+    char out[256];
+    snprintf(out, sizeof out,
+             "@GPAUDIO OK INFO {\"vol\":%u,\"clic\":%u,\"slots\":{"
+             "\"dial_clic\":%u,\"magic_dano\":%u,\"magic_cura\":%u,"
+             "\"yugioh_bajar\":%u,\"yugioh_cero\":%u,\"moneda_dado\":%u}}",
+             (unsigned)s_sonido.volumen, s_sonido.clic_dial ? 1u : 0u,
+             audio_personalizado(SonidoId::DialClic) ? 1u : 0u,
+             audio_personalizado(SonidoId::MagicDano) ? 1u : 0u,
+             audio_personalizado(SonidoId::MagicCura) ? 1u : 0u,
+             audio_personalizado(SonidoId::YugiohBajar) ? 1u : 0u,
+             audio_personalizado(SonidoId::YugiohCero) ? 1u : 0u,
+             audio_personalizado(SonidoId::MonedaDado) ? 1u : 0u);
+    gp_responder(out);
+    return;
+  }
+
+  if (strncmp(arg, "CONFIG ", 7) == 0) {
+    unsigned vol = 0, clic = 0;
+    if (sscanf(arg + 7, " %u %u", &vol, &clic) == 2 && vol <= 3u) {
+      s_sonido.volumen = static_cast<uint8_t>(vol);
+      s_sonido.clic_dial = (clic != 0u);
+      audio_configurar(s_sonido);
+      guardar_sonido();
+      if (s_modo == ModoRaiz::Hub) mostrar_vista();
+      gp_responder("@GPAUDIO OK CONFIG");
+    } else {
+      gp_responder("@GPAUDIO ERR CONFIG");
+    }
+    return;
+  }
+
+  if (strncmp(arg, "TEST ", 5) == 0) {
+    char slug[24] = "";
+    if (sscanf(arg + 5, " %23s", slug) == 1) {
+      SonidoId id;
+      if (sonido_por_slug(slug, id)) {
+        audio_reproducir(id);
+        gp_responder("@GPAUDIO OK TEST");
+      } else {
+        gp_responder("@GPAUDIO ERR SLUG");
+      }
+    } else {
+      gp_responder("@GPAUDIO ERR TEST");
+    }
+    return;
+  }
+
+  if (strncmp(arg, "BEGIN ", 6) == 0) {
+    char slug[24] = "";
+    unsigned long bytes = 0;
+    if (sscanf(arg + 6, " %23s %lu", slug, &bytes) != 2 || bytes == 0 ||
+        bytes > SONIDO_WAV_MAX) {
+      gp_responder("@GPAUDIO ERR BEGIN");
+      return;
+    }
+    SonidoId id;
+    if (!sonido_por_slug(slug, id)) {
+      gp_responder("@GPAUDIO ERR SLUG");
+      return;
+    }
+    gp_cancelar_subida();
+    s_gp_wav_buf = static_cast<uint8_t *>(psram_pedir(static_cast<size_t>(bytes)));
+    if (s_gp_wav_buf == nullptr) {
+      gp_responder("@GPAUDIO ERR MEM");
+      return;
+    }
+    s_gp_wav_id = id;
+    s_gp_wav_esperado = static_cast<size_t>(bytes);
+    s_gp_wav_recibido = 0;
+    s_gp_subiendo = true;
+    gp_responder("@GPAUDIO OK BEGIN");
+    return;
+  }
+
+  if (strncmp(arg, "CHUNK ", 6) == 0) {
+    if (!s_gp_subiendo || s_gp_wav_buf == nullptr) {
+      gp_responder("@GPAUDIO ERR STATE");
+      return;
+    }
+    const char *b64 = arg + 6;
+    while (*b64 == ' ') b64++;
+    size_t escritos = 0;
+    const size_t queda = s_gp_wav_esperado - s_gp_wav_recibido;
+    if (!sonido_base64_decodificar(b64, strlen(b64), s_gp_wav_buf + s_gp_wav_recibido, queda,
+                                   escritos)) {
+      gp_cancelar_subida();
+      gp_responder("@GPAUDIO ERR CHUNK");
+      return;
+    }
+    s_gp_wav_recibido += escritos;
+    char out[48];
+    snprintf(out, sizeof out, "@GPAUDIO OK CHUNK %u", (unsigned)s_gp_wav_recibido);
+    gp_responder(out);
+    return;
+  }
+
+  if (strcmp(arg, "COMMIT") == 0) {
+    if (!s_gp_subiendo || s_gp_wav_buf == nullptr || s_gp_wav_recibido != s_gp_wav_esperado) {
+      gp_cancelar_subida();
+      gp_responder("@GPAUDIO ERR COMMIT");
+      return;
+    }
+    const SonidoId id_guardado = s_gp_wav_id;
+    const bool ok = audio_guardar_personalizado(id_guardado, s_gp_wav_buf, s_gp_wav_recibido);
+    gp_cancelar_subida();
+    if (ok) audio_reproducir(id_guardado);
+    gp_responder(ok ? "@GPAUDIO OK COMMIT" : "@GPAUDIO ERR WAV");
+    return;
+  }
+
+  if (strncmp(arg, "RESET ", 6) == 0) {
+    char slug[24] = "";
+    if (sscanf(arg + 6, " %23s", slug) != 1) {
+      gp_responder("@GPAUDIO ERR RESET");
+      return;
+    }
+    if (strcmp(slug, "ALL") == 0) {
+      for (int i = 0; i < SONIDOS_TOTAL; i++) {
+        audio_restaurar_fabrica(static_cast<SonidoId>(i));
+      }
+      gp_responder("@GPAUDIO OK RESET");
+      return;
+    }
+    SonidoId id;
+    if (!sonido_por_slug(slug, id)) {
+      gp_responder("@GPAUDIO ERR SLUG");
+      return;
+    }
+    gp_responder(audio_restaurar_fabrica(id) ? "@GPAUDIO OK RESET" : "@GPAUDIO ERR RESET");
+    return;
+  }
+
+  gp_responder("@GPAUDIO ERR CMD");
+}
+
 static void atender_protocolo() {
   if (s_protocolo == nullptr) return;
   const uint32_t ahora = millis();
@@ -5209,13 +5717,53 @@ static void atender_protocolo() {
              (unsigned long)TRANSPORTE_LINEA_MS);
   }
   // Un transporte solo lee si el otro no tiene una línea a medias (lo que sobra se queda en su
-  // búfer: el del Serial, el anillo del BLE).
-  for (int i = 0; i < PROTOCOLO_BYTES_VUELTA && s_transporte.acepta(Via::Usb) &&
-                  Serial.available() > 0; i++) {
+  // búfer: el del Serial, el anillo del BLE). Las líneas que empiezan con '@' van al gestor
+  // USB @GPAUDIO sin ensuciar el protocolo JSON-RPC.
+  const int presupuesto = (s_gp_subiendo || s_gp_modo_linea) ? 1024 : PROTOCOLO_BYTES_VUELTA;
+  for (int i = 0; i < presupuesto && s_transporte.acepta(Via::Usb) && Serial.available() > 0; i++) {
     const int c = Serial.read();
     if (c < 0) break;
-    s_transporte.byte(Via::Usb, (char)c, ahora);
-    s_protocolo->recibir((char)c, ahora);
+    if (!s_gp_linea_determinada) {
+      if (c == '\r' || c == '\n') {
+        s_transporte.byte(Via::Usb, (char)c, ahora);
+        s_protocolo->recibir((char)c, ahora);
+      } else if (c == '@') {
+        s_gp_linea_determinada = true;
+        s_gp_modo_linea = true;
+        s_gp_desborde = false;
+        s_gp_len = 0;
+        s_gp_linea[s_gp_len++] = '@';
+      } else {
+        s_gp_linea_determinada = true;
+        s_gp_modo_linea = false;
+        s_transporte.byte(Via::Usb, (char)c, ahora);
+        s_protocolo->recibir((char)c, ahora);
+      }
+    } else if (s_gp_modo_linea) {
+      if (c == '\n') {
+        s_gp_linea[s_gp_len] = '\0';
+        if (s_gp_desborde) {
+          gp_cancelar_subida();
+          gp_responder("@GPAUDIO ERR OVERFLOW");
+        } else {
+          atender_comando_gpaudio(s_gp_linea);
+        }
+        s_gp_len = 0;
+        s_gp_modo_linea = false;
+        s_gp_linea_determinada = false;
+        s_gp_desborde = false;
+      } else if (c != '\r') {
+        if (s_gp_len + 1 < GP_LINEA_MAX) {
+          s_gp_linea[s_gp_len++] = static_cast<char>(c);
+        } else {
+          s_gp_desborde = true;
+        }
+      }
+    } else {
+      s_transporte.byte(Via::Usb, (char)c, ahora);
+      s_protocolo->recibir((char)c, ahora);
+      if (c == '\n') s_gp_linea_determinada = false;
+    }
   }
   // El BLE solo se atiende aceptado: hasta entonces lo que llega se queda en el anillo (retiene()).
   for (int i = 0; i < PROTOCOLO_BYTES_VUELTA && s_enlace.atiende() && s_transporte.acepta(Via::Ble);
@@ -5245,7 +5793,8 @@ void loop() {
     // Paso 58: el receptor solo manda arrastres (y deja de cortar el dedo) donde el gestor
     // los atiende: en una fila por rival de FRENTE, MESA o DOS Y DOS. Antes de que LVGL lea
     // el táctil.
-    receptor.permitir_arrastre(listo && !s_sin_juegos && gestor.arrastre_posible());
+    receptor.permitir_arrastre(listo && s_modo == ModoRaiz::Magic && !s_sin_juegos &&
+                               gestor.arrastre_posible());
     lvgl_puerto_atender();
     esp_err_t err = lvgl_puerto_tomar_error();
     if (err != ESP_OK) log_info("pantalla", "pantalla_dibujar: %s", esp_err_to_name(err));
@@ -5263,6 +5812,7 @@ void loop() {
   if (listo) atender_bloqueo_fin();
   if (listo) atender_recibido();
   if (listo) atender_cambio();
+  if (listo) atender_audio_magic();
   if (listo) atender_historial_modo();
   // Después del táctil: si se acaba de tocar, el primer fotograma y su clic salen ya.
   if (listo) atender_animacion();
@@ -5273,8 +5823,10 @@ void loop() {
   if (listo) atender_turno();
   if (listo) atender_estado();   // paso 70.4
   if (listo) atender_reloj_radial();
+  if (listo) atender_yugioh_tic();
   // La rueda lleva 5 s quieta tras un cambio: se guarda una vez toda la ráfaga.
   if (diferido.toca(millis())) guardar_partida();
+  if (diferido_ygo.toca(millis())) guardar_yugioh();
   if (listo) informar_historial();   // paso 60
   // Tampoco depende de listo: la versión se puede pedir aunque falle la pantalla.
   atender_ble();         // paso 77: antes del protocolo, que recoge lo que apunta

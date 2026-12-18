@@ -80,7 +80,7 @@
  *  cifra se dibuja en un búfer A8 de este bloque: hasta 96 × 105 px, unos 10 KB) y solo se
  *  veía el "1" (42 px de ancho). Sin UNO (paso 73) la cifra mayor es la de 96 (unos 4,2 KB);
  *  setup() avisa en el log «memoria» si el mayor hueco baja de 8 KB. */
-#define LV_MEM_SIZE (96 * 1024)
+#define LV_MEM_SIZE (116 * 1024)
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.

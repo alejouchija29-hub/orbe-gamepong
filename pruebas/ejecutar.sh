@@ -598,6 +598,16 @@ compilar prueba_marcadores "$src"/app/marcadores.cpp "$src"/app/juego.cpp \
 compilar prueba_guardado_marcadores "$src"/app/guardado_marcadores.cpp "$src"/app/marcadores.cpp \
   "$src"/app/juego.cpp pruebas/juego_magic.cpp "$src"/app/juego_json.cpp "$src"/app/crc32.cpp "$src"/app/config_partida.cpp
 
+# Modo dedicado Yu-Gi-Oh!, Hub Game Pong y configuración/validación de audio WAV/Base64.
+compilar prueba_duelo_yugioh "$src"/app/duelo_yugioh.cpp "$src"/app/sonido_config.cpp \
+  "$src"/ui/gestor_yugioh.cpp "$src"/ui/carrusel.cpp "$src"/ui/herramientas.cpp \
+  "$src"/app/tirada.cpp "$src"/app/aleatorio.cpp "$src"/ui/textos.cpp \
+  "$src"/app/ajustes_pantalla.cpp "$src"/app/config_partida.cpp "$src"/app/partida.cpp \
+  "$src"/app/juego.cpp pruebas/juego_magic.cpp "$src"/app/juego_json.cpp "$src"/app/crc32.cpp \
+  "$src"/ui/aspecto_contador.cpp "$src"/ui/formato_contador.cpp "$src"/ui/tema.cpp \
+  "$src"/app/turnos.cpp "$src"/ui/formato_turno.cpp "$src"/ui/nombre_jugador.cpp \
+  "$src"/ui/pagina_menu.cpp "$src"/ui/menu.cpp
+
 esperar
 
 # Se ejecutan en el orden de arriba; la primera que falle para el script (set -e).

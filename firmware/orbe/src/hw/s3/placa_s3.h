@@ -45,8 +45,13 @@
 // Batería por ADC1.
 #define PIN_BATERIA_ADC 6
 
+// DAC de audio PCM5100A por I2S (altavoz interno y salida 3,5 mm).
+#define PLACA_TIENE_AUDIO 1
+#define PIN_I2S_BCK   3
+#define PIN_I2S_WS    45
+#define PIN_I2S_DOUT  42
 // Mute del DAC de audio PCM5100A (mantener en LOW para evitar ruido/consumo en reposo).
-#define PIN_DAC_MUTE    46
+#define PIN_DAC_MUTE  46
 
 // La JC3636K718C-I-Y1(RD) monta motor háptico ERM en el DRV2605L.
 #define PLACA_HAPTICA_ERM 1
@@ -90,6 +95,7 @@
 // con USB, esa red es VBUS. Al ser ADC1, no choca con un Wi-Fi futuro (el ADC2 sí).
 #define PIN_BATERIA_ADC 1
 
+#define PLACA_TIENE_AUDIO 0
 #define PLACA_HAPTICA_ERM 0
 
 #endif
