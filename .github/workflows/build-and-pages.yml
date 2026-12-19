@@ -60,6 +60,7 @@ jobs:
 
       - name: Stage web flasher and firmware binaries
         run: |
+          python3 herramientas/carcasa_3d/generar_estuche_stl.py --out-dir web_flasher/stl
           mkdir -p _site/firmware
           cp -r web_flasher/* _site/
 
@@ -98,6 +99,7 @@ jobs:
           fi
 
           ls -lh _site/firmware/
+          ls -lh _site/stl/
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4

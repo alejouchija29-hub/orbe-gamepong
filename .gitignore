@@ -29,3 +29,6 @@ Thumbs.db
 # Python (cachés de los scripts de herramientas/)
 __pycache__/
 *.pyc
+
+# STLs y paquete ZIP del estuche 3D (se generan en CI al publicar GitHub Pages)
+web_flasher/stl/
